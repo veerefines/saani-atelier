@@ -639,5 +639,71 @@
       }
     ],
     "added": "2026-11-16"
+  },
+  {
+    "id": "abiti-in-scena",
+    "kind": "exhibition",
+    "title": "Abiti in scena. Mosè Bianchi e il sogno del Settecento",
+    "where": "Palazzo Morando, Via Sant’Andrea 6",
+    "note": "Real eighteenth-century garments shown next to the paintings that imagined them. Free, and right in the fashion district.",
+    "editions": [
+      {
+        "start": "2026-11-04",
+        "end": "2027-06-13"
+      }
+    ],
+    "details": {
+      "time": "Tue–Sun, about 10:00–17:30 (last entry 17:00), closed Mondays",
+      "price": "Free",
+      "booking": "No booking needed",
+      "address": "Via Sant’Andrea 6, Milano",
+      "lat": 45.4684,
+      "lng": 9.1966,
+      "goodFor": "Costume history and period silhouettes"
+    },
+    "links": [
+      {
+        "label": "Palazzo Morando",
+        "url": "https://www2.comune.milano.it/web/palazzo-morando"
+      },
+      {
+        "label": "Milanopocket on the show",
+        "url": "https://www.milanopocket.it/eventi-milano/abiti-in-scena-2026/"
+      }
+    ],
+    "added": "2026-11-29"
+  },
+  {
+    "id": "sheila-hicks",
+    "kind": "exhibition",
+    "title": "Sheila Hicks. In the Thread of Love",
+    "where": "PAC, Via Palestro 14",
+    "note": "The first Italian retrospective of the American textile artist: colour, fibre and weaving as sculpture. One for anyone who loves fabric.",
+    "editions": [
+      {
+        "start": "2026-11-17",
+        "end": "2027-02-14"
+      }
+    ],
+    "details": {
+      "time": "Tue–Sun 10:00–19:30 (Thu until 22:30), closed Mondays",
+      "price": "Around €8, reduced €6.50 (sources differ; check before going)",
+      "booking": "Tickets at pacmilano.it",
+      "address": "Via Palestro 14, Milano",
+      "lat": 45.4727,
+      "lng": 9.1966,
+      "goodFor": "Textiles, colour and fibre art"
+    },
+    "links": [
+      {
+        "label": "PAC Milano",
+        "url": "https://www.pacmilano.it/"
+      },
+      {
+        "label": "Cose di Casa on the show",
+        "url": "https://www.cosedicasa.com/mostre/sheila-hicks-in-the-thread-of-love"
+      }
+    ],
+    "added": "2026-11-29"
   }
 ]
