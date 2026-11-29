@@ -10,7 +10,7 @@ const PAGES = `${VERSION}-pages`;
 const MEDIA = `${VERSION}-media`;
 const DATA = `${VERSION}-data`;
 const SLOW_NETWORK_MS = 4000;
-// read-only reference data: show the last copy at once, refresh it in the background
+// read-only data: the network first, the last copy only when it fails (dropped on 401/403)
 const isReadOnlyData = (p) => ['/api/fx', '/api/daily', '/api/brief', '/api/calendar/items'].includes(p);
 const OFFLINE = '/offline.html';
 
@@ -48,6 +48,9 @@ self.addEventListener('fetch', (event) => {
   if (req.headers.has('range')) return; // video/audio seeking goes straight to the network
   const p = url.pathname;
 
+  // signing out wipes what this device kept of her pages and data, so the next person sees none of it
+  if (p === '/api/logout') event.waitUntil(Promise.all([caches.delete(PAGES), caches.delete(DATA), caches.delete(MEDIA)]));
+
   // pages: fresh when online; on a slow or dead network, the last copy after SLOW_NETWORK_MS
   if (req.mode === 'navigate') {
     event.respondWith(
@@ -71,14 +74,14 @@ self.addEventListener('fetch', (event) => {
   if (isReadOnlyData(p)) {
     event.respondWith(
       caches.open(DATA).then(async (c) => {
-        const hit = await c.match(req);
-        const refresh = fetch(req)
-          .then((res) => {
-            if (res.ok) c.put(req, res.clone());
-            return res;
-          })
-          .catch(() => undefined);
-        return hit || (await refresh) || Response.error();
+        try {
+          const res = await fetch(req);
+          if (res.ok) c.put(req, res.clone());
+          else if (res.status === 401 || res.status === 403) c.delete(req);
+          return res;
+        } catch {
+          return (await c.match(req)) || Response.error();
+        }
       }),
     );
     return;
