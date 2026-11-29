@@ -4,10 +4,14 @@
  *   so the guide, letters and wall still open in the metro.
  */
 
-const VERSION = 'atelier-v3';
+const VERSION = 'atelier-v4';
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const MEDIA = `${VERSION}-media`;
+const DATA = `${VERSION}-data`;
+const SLOW_NETWORK_MS = 4000;
+// read-only reference data: show the last copy at once, refresh it in the background
+const isReadOnlyData = (p) => ['/api/fx', '/api/daily', '/api/brief', '/api/calendar/items'].includes(p);
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (event) => {
@@ -44,18 +48,38 @@ self.addEventListener('fetch', (event) => {
   if (req.headers.has('range')) return; // video/audio seeking goes straight to the network
   const p = url.pathname;
 
-  // pages: fresh when online, the last copy when not
+  // pages: fresh when online; on a slow or dead network, the last copy after SLOW_NETWORK_MS
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
+      (async () => {
+        const cached = await caches.match(req, { ignoreSearch: true });
+        const network = fetch(req).then((res) => {
           if (res.ok && !res.redirected) {
             const copy = res.clone();
             caches.open(PAGES).then((c) => c.put(req, copy).then(() => trim(PAGES, 40)));
           }
           return res;
-        })
-        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match(OFFLINE))),
+        });
+        if (!cached) return network.catch(async () => (await caches.match(OFFLINE)) || Response.error());
+        const slow = new Promise((resolve) => setTimeout(() => resolve(cached), SLOW_NETWORK_MS));
+        return Promise.race([network.catch(() => cached), slow]);
+      })(),
+    );
+    return;
+  }
+
+  if (isReadOnlyData(p)) {
+    event.respondWith(
+      caches.open(DATA).then(async (c) => {
+        const hit = await c.match(req);
+        const refresh = fetch(req)
+          .then((res) => {
+            if (res.ok) c.put(req, res.clone());
+            return res;
+          })
+          .catch(() => undefined);
+        return hit || (await refresh) || Response.error();
+      }),
     );
     return;
   }
@@ -100,6 +124,23 @@ self.addEventListener('fetch', (event) => {
     );
   }
   // everything else (the API, live data) is network-only
+});
+
+// the page asks us to keep its main pages ready for when the network drops
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.type !== 'prewarm') return;
+  const urls = (event.data.urls || []).filter((u) => typeof u === 'string' && u.startsWith('/'));
+  event.waitUntil(
+    caches.open(PAGES).then((c) =>
+      Promise.all(
+        urls.map((u) =>
+          fetch(u, { credentials: 'same-origin' })
+            .then((res) => res.ok && !res.redirected && c.put(u, res))
+            .catch(() => {}),
+        ),
+      ),
+    ),
+  );
 });
 
 /* ---------- notifications ---------- */
