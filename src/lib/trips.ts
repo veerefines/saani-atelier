@@ -68,6 +68,7 @@ export async function deleteTrip(id: string) {
   if (!(await getTrip(id))) return false;
   for (const s of await listStops(id)) await db.remove(S, s.id);
   for (const g of await listSuggestions(id)) await db.remove(G, g.id);
+  for (const p of (await db.list<{ id: string; createdAt: string; tripId: string }>('tripProposals')).filter((x) => x.tripId === id)) await db.remove('tripProposals', p.id);
   await db.remove(T, id);
   return true;
 }
@@ -89,14 +90,18 @@ export const listStops = async (tripId: string) => (await db.list<Stop>(S)).filt
 export const getStop = (id: string) => db.get<Stop>(S, id);
 export const listAllStops = () => db.list<Stop>(S);
 
-type Place = Pick<Stop, 'name' | 'address' | 'lat' | 'lng' | 'source' | 'placeId' | 'googlePlaceId' | 'url'>;
+export type Place = Pick<Stop, 'name' | 'address' | 'lat' | 'lng' | 'source' | 'placeId' | 'googlePlaceId' | 'url'>;
+
+/** A guide place as a stop's place, with the guide's own coordinates. */
+export function guidePlace(id: unknown): Place | null {
+  const p = places.find((x) => x.id === id);
+  return p ? { name: p.name, address: p.area, lat: p.lat, lng: p.lng, source: 'guide', placeId: p.id } : null;
+}
 
 /** The real place a request points at: a guide place or event id, or a signed search hit. Never raw coordinates. */
 export async function resolvePlace(s: Session, raw: Record<string, unknown>): Promise<string | Place> {
   if (raw.placeId) {
-    const p = places.find((x) => x.id === raw.placeId);
-    if (!p) return 'That place isn’t in the guide.';
-    return { name: p.name, address: p.area, lat: p.lat, lng: p.lng, source: 'guide', placeId: p.id };
+    return guidePlace(raw.placeId) ?? 'That place isn’t in the guide.';
   }
   if (raw.eventId) {
     const h = happeningById(String(raw.eventId));

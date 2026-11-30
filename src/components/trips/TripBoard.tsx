@@ -9,6 +9,7 @@ import { checkPlan, dayList, sortDay, stopsCost, type Stop, type Suggestion, typ
 import PlaceFinder, { type Pick } from './PlaceFinder';
 import { StopCard, LegBubble, dayColour, type LegView } from './StopCard';
 import StopDrawer from './StopDrawer';
+import JellyPanel from './JellyPanel';
 
 const TripMap = dynamic(() => import('./TripMap'), { ssr: false, loading: () => <div className="tp-map" /> });
 
@@ -125,6 +126,8 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
           ))}
         </ul>
       )}
+
+      {!readOnly && <JellyPanel tripId={trip.id} day={day} dayLabel={dayLabel} onApplied={reload} />}
 
       <div className="tp-cols">
         <div className="tp-plan">

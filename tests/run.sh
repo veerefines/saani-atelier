@@ -109,6 +109,7 @@ SERVER=$!
 for i in $(seq 1 60); do curl -s -o /dev/null "$BASE_URL/" && break; sleep 1; done
 run "assistant (fake Groq)" bash tests/assistant.sh
 run "Soldi with Jelly (fake Groq)" bash tests/soldi-ai.sh
+run "Jelly plans a trip (fake Groq + Places)" bash tests/trip-jelly.sh
 kill "$FAKE" 2>/dev/null
 echo
 [ $status -eq 0 ] && echo "ALL PASSED" || echo "SOME TESTS FAILED"

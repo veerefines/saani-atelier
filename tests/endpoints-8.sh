@@ -130,6 +130,16 @@ if grep -q "envfriend" "$ROOT/.data/tripSuggestions.json" 2>/dev/null; then fail
 check "the trip no longer lists them" 200 -b "$SA" $B/api/trips/$TR
 expect "not shared with them" '"sharedWith":\[\]'
 
+echo "--- Jelly with the assistant off"
+check "signed out can't see Jelly's plans 401" 401 $B/api/trips/$TR/jelly
+check "a friend can't see Jelly's plans 403" 403 -b "$FR" $B/api/trips/$TR/jelly
+check "a friend can't ask Jelly 403" 403 -b "$FR" -X POST "${J[@]}" -d '{"brief":"x"}' $B/api/trips/$TR/jelly
+check "a friend can't apply a plan 403" 403 -b "$FR" -X POST "${J[@]}" -d '{"action":"apply"}' $B/api/trips/$TR/proposals/tp_nope
+check "she sees Jelly is asleep" 200 -b "$SA" $B/api/trips/$TR/jelly
+expect "not ready" '"ready":false'
+check "asking Jelly needs the assistant 503" 503 -b "$SA" -X POST "${J[@]}" -d '{"brief":"food"}' $B/api/trips/$TR/jelly
+check "an unknown plan 404" 404 -b "$SA" -X POST "${J[@]}" -d '{"action":"apply"}' $B/api/trips/$TR/proposals/tp_nope
+
 echo "--- deleting"
 check "delete a stop" 200 -b "$SA" -X DELETE $B/api/trips/$TR/stops/$S1
 check "delete the trip" 200 -b "$SA" -X DELETE $B/api/trips/$TR

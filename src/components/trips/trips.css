@@ -724,3 +724,96 @@
     transition: none;
   }
 }
+
+/* Jelly plans: an aquarium-tinted card where her proposals wait for Saani's yes */
+.tp-jelly {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: calc(var(--cn-radius) + 4px);
+  border: 1px solid color-mix(in srgb, #7b4bb8 22%, var(--cn-line));
+  background:
+    radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, #b9a3ff 30%, transparent) 0%, transparent 60%),
+    radial-gradient(80% 100% at 0% 100%, color-mix(in srgb, #9be7ff 26%, transparent) 0%, transparent 65%),
+    var(--cn-paper);
+  box-shadow: var(--cn-shadow);
+}
+.tp-jelly-head { display: flex; gap: 12px; align-items: center; }
+.tp-jelly-head h3 { margin: 0; font-size: 1.05rem; }
+.tp-jelly-head small { color: var(--cn-ink-soft); }
+.tp-jelly-face {
+  font-size: 2rem;
+  line-height: 1;
+  animation: tp-bob 3.2s ease-in-out infinite;
+}
+@keyframes tp-bob { 50% { transform: translateY(-4px) rotate(-4deg); } }
+.tp-jelly-ask { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.tp-jelly-ask textarea {
+  flex: 1 1 240px;
+  resize: vertical;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--cn-line);
+  background: color-mix(in srgb, var(--cn-paper) 85%, transparent);
+  font: inherit;
+}
+.tp-jelly-ask textarea:focus-visible { outline: 2px solid #7b4bb8; outline-offset: 1px; }
+
+.tp-prop {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--cn-paper);
+  border: 1px solid var(--cn-line);
+  animation: tp-rise 0.35s var(--tp-ease) both;
+}
+@keyframes tp-rise { from { opacity: 0; transform: translateY(6px); } }
+.tp-prop-sum { margin: 0; font-weight: 600; }
+.tp-prop-meta { color: var(--cn-ink-faint); }
+.tp-prop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tp-prop-list li label {
+  display: grid;
+  grid-template-columns: auto 64px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+}
+.tp-prop-list li label:hover { background: color-mix(in srgb, #7b4bb8 7%, transparent); }
+.tp-prop-list li.off label { opacity: 0.45; }
+.tp-prop-list input { margin-top: 24px; accent-color: #7b4bb8; }
+.tp-prop-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  background: color-mix(in srgb, #7b4bb8 10%, var(--cn-paper));
+}
+.tp-prop-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.tp-prop-body { display: grid; gap: 2px; min-width: 0; }
+.tp-prop-body small { color: var(--cn-ink-soft); }
+.tp-prop-why { font-style: italic; }
+.tp-op {
+  font-style: normal;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-right: 4px;
+  vertical-align: 2px;
+}
+.tp-op.add { background: #e3f6ea; color: #1f8a4c; }
+.tp-op.move { background: #e6eefb; color: #2f6fb0; }
+.tp-op.remove { background: #fde8e4; color: #c23a22; }
+.tp-prop-left { list-style: none; margin: 0; padding: 8px 10px; border-radius: 10px; background: #fff7e6; font-size: 0.85rem; display: grid; gap: 2px; }
+.tp-prop-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) {
+  .tp-jelly-face, .tp-prop { animation: none; }
+}

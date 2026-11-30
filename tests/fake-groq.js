@@ -54,7 +54,15 @@ http
         ? JSON.stringify({ entries: [{ kind: 'out', amount: 23.4, currency: 'EUR', category: 'groceries', note: 'FAKE-ESSELUNGA', daysAgo: 0 }, { kind: 'out', amount: 999, currency: 'EUR', category: 'fun', note: 'made up', daysAgo: 0 }] })
         : body.includes('SOLDI-INSIGHTS')
           ? JSON.stringify({ headline: 'FAKE-JELLY-HEADLINE', tips: [{ icon: '☕', text: 'FAKE-TIP-ONE' }, { icon: '🛒', text: 'FAKE-TIP-TWO' }] })
-          : null;
+          : body.includes('TRIP-PLAN-JSON')
+            // one real shortlist place, one made-up key, one invented place with coordinates (both dropped), one real move
+            ? JSON.stringify({ summary: 'FAKE-TRIP-PLAN', changes: [
+              { op: 'add', key: 'P1', day: '2026-12-05', time: '13:00', minutes: 60, why: 'lunch' },
+              { op: 'add', key: 'P999', day: '2026-12-05', why: 'made up' },
+              { op: 'add', name: 'Invented Bar', lat: 45.1, lng: 9.1, day: '2026-12-05' },
+              { op: 'move', stop: 'S1', time: '11:00', why: 'later start' },
+            ] })
+            : null;
       const tagged = body.includes('REMIND-AND-REMEMBER')
         ? `\n[remind: ${new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)} 09:30 | Call home before class | weekly]`
           + '\n[remember: Saanika loves pistachio gelato]'
