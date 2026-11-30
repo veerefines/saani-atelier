@@ -9,7 +9,7 @@ type Found = { name: string; address: string; source: 'google' | 'osm'; rating?:
 type Result = { guide: { placeId: string; name: string; address: string }[]; found: Found[] };
 
 /** Search real places: the Milano guide first, then Google Places or OpenStreetMap. Calls onPick with something the server can verify. */
-export default function PlaceFinder({ onPick, cta = 'Add' }: { onPick: (pick: Pick) => Promise<void>; cta?: string }) {
+export default function PlaceFinder({ onPick, cta = 'Add', near }: { onPick: (pick: Pick) => Promise<void>; cta?: string; near?: { lat: number; lng: number } }) {
   const [q, setQ] = useState('');
   const [res, setRes] = useState<Result | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -20,7 +20,7 @@ export default function PlaceFinder({ onPick, cta = 'Add' }: { onPick: (pick: Pi
     setErr('');
     setBusy('search');
     try {
-      setRes(await api<Result>('/api/trips/places/search', 'POST', { q }));
+      setRes(await api<Result>('/api/trips/places/search', 'POST', { q, near: near && { lat: near.lat, lng: near.lng } }));
     } catch (x) {
       setErr((x as Error).message);
     }

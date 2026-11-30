@@ -23,7 +23,12 @@ const MILANO = { lat: 45.4642, lng: 9.19 };
 
 const cache = new Map<string, { at: number; hits: Hit[] }>();
 
-async function googleSearch(q: string, key: string): Promise<Hit[]> {
+/** How far round the trip's centre a search looks: a city and its edges, not the whole region. */
+const NEAR_KM = 12;
+const NEAR_DEG = 0.12;
+type Near = { lat: number; lng: number };
+
+async function googleSearch(q: string, key: string, near: Near): Promise<Hit[]> {
   const res = await fetch(`${GOOGLE()}/v1/places:searchText`, {
     method: 'POST',
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -32,7 +37,7 @@ async function googleSearch(q: string, key: string): Promise<Hit[]> {
       'X-Goog-Api-Key': key,
       'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.googleMapsUri',
     },
-    body: JSON.stringify({ textQuery: q, maxResultCount: 6, locationBias: { circle: { center: { latitude: MILANO.lat, longitude: MILANO.lng }, radius: 30000 } } }),
+    body: JSON.stringify({ textQuery: q, maxResultCount: 6, locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: NEAR_KM * 1000 } } }),
   });
   if (!res.ok) throw new Error(`Places API ${res.status}`);
   const data = (await res.json()) as { places?: { id?: string; displayName?: { text?: string }; formattedAddress?: string; location?: { latitude?: number; longitude?: number }; rating?: number; googleMapsUri?: string }[] };
@@ -45,8 +50,9 @@ async function googleSearch(q: string, key: string): Promise<Hit[]> {
   });
 }
 
-async function osmSearch(q: string): Promise<Hit[]> {
-  const url = `${OSM()}/search?${new URLSearchParams({ q, format: 'jsonv2', limit: '6', bounded: '1', viewbox: `${AREA.west},${AREA.north},${AREA.east},${AREA.south}` })}`;
+async function osmSearch(q: string, near?: Near): Promise<Hit[]> {
+  const box = near ? { west: near.lng - NEAR_DEG, north: near.lat + NEAR_DEG, east: near.lng + NEAR_DEG, south: near.lat - NEAR_DEG } : AREA;
+  const url = `${OSM()}/search?${new URLSearchParams({ q, format: 'jsonv2', limit: '6', bounded: '1', viewbox: `${box.west},${box.north},${box.east},${box.south}` })}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'User-Agent': 'SaaniAtelier/1.0 (private trip planner)' } });
   if (!res.ok) throw new Error(`Nominatim ${res.status}`);
   const rows = (await res.json()) as { name?: string; display_name?: string; lat?: string; lon?: string; osm_type?: string; osm_id?: number }[];
@@ -71,10 +77,11 @@ export async function reserveGoogle(): Promise<boolean> {
 }
 export const refundGoogle = () => db.update<{ id: string; createdAt: string; used: number }>('state', `places-quota-${new Date().toISOString().slice(0, 10)}`, (d) => ({ ...d, used: Math.max(0, d.used - 1) })).catch(() => {});
 
-export async function searchPlaces(raw: string): Promise<Hit[]> {
+/** Real places for a query, near a point when given (the trip's city), else round Milano. */
+export async function searchPlaces(raw: string, near?: Near): Promise<Hit[]> {
   const q = raw.trim().replace(/\s+/g, ' ').slice(0, 100);
   if (q.length < 2) return [];
-  const key = q.toLowerCase();
+  const key = `${q.toLowerCase()}@${near ? `${near.lat.toFixed(2)},${near.lng.toFixed(2)}` : ''}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.hits;
 
@@ -82,7 +89,7 @@ export async function searchPlaces(raw: string): Promise<Hit[]> {
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
   if (apiKey && (await reserveGoogle())) {
     try {
-      hits = await googleSearch(q, apiKey);
+      hits = await googleSearch(q, apiKey, near ?? MILANO);
     } catch (e) {
       console.error('Google place search failed:', (e as Error).message);
     }
@@ -90,7 +97,7 @@ export async function searchPlaces(raw: string): Promise<Hit[]> {
   }
   if (!hits.length) {
     try {
-      hits = await osmSearch(q);
+      hits = await osmSearch(q, near);
     } catch (e) {
       console.error('OpenStreetMap place search failed:', (e as Error).message);
       return [];
@@ -99,6 +106,36 @@ export async function searchPlaces(raw: string): Promise<Hit[]> {
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
   cache.set(key, { at: Date.now(), hits });
   return hits;
+}
+
+const towns = new Map<string, Promise<Near | null>>();
+
+/** Where a town is (Bergamo, Como…), from OpenStreetMap; null when unknown or outside the trip area. */
+export function geocodeTown(raw: string): Promise<Near | null> {
+  const q = raw.trim().replace(/\s+/g, ' ').slice(0, 60);
+  const k = q.toLowerCase();
+  if (q.length < 2) return Promise.resolve(null);
+  const hit = towns.get(k);
+  if (hit) return hit;
+  const p = (async () => {
+    try {
+      const url = `${OSM()}/search?${new URLSearchParams({ q, format: 'jsonv2', limit: '1', countrycodes: 'it' })}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'User-Agent': 'SaaniAtelier/1.0 (private trip planner)' } });
+      if (!res.ok) return null;
+      const r = ((await res.json()) as { lat?: string; lon?: string }[])[0];
+      const lat = Number(r?.lat);
+      const lng = Number(r?.lon);
+      return Number.isFinite(lat) && Number.isFinite(lng) && inArea(lat, lng) ? { lat, lng } : null;
+    } catch {
+      return null;
+    }
+  })().then((n) => {
+    if (!n) towns.delete(k); // look again next time
+    return n;
+  });
+  if (towns.size >= CACHE_MAX) towns.delete(towns.keys().next().value as string);
+  towns.set(k, p);
+  return p;
 }
 
 /** A short-lived proof that the server found this place for this person. */

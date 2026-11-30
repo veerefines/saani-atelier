@@ -53,6 +53,7 @@ http
     if (url.pathname === '/osm/search') {
       const q = (url.searchParams.get('q') || '').toLowerCase();
       if (q.includes('onlyosm')) return send(res, 200, [{ name: 'Only OSM Library', display_name: 'Only OSM Library, Via Mappa 2, Milano', lat: '45.48', lon: '9.2', osm_type: 'node', osm_id: 42 }]);
+      if (q === 'bergamo') return send(res, 200, [{ lat: '45.6983', lon: '9.6773' }]);
       return send(res, 200, []);
     }
     send(res, 404, {});

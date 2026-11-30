@@ -1,8 +1,8 @@
-import { chooseLeg, type LatLng, type LegChoice } from './trip-legs';
+import { chooseLeg, haversineKm, INTERCITY_KM, type LatLng, type LegChoice } from './trip-legs';
 import { sortDay, type Stop } from './trips-model';
 
 /**
- * The outside world for a trip: the Milano forecast (Open-Meteo, no key) and real street paths between
+ * The outside world for a trip: the forecast where the trip is (Open-Meteo, no key) and real street paths between
  * stops (the public OSRM servers, no key). Everything is cached and every failure falls back quietly:
  * no forecast for that day, or a straight-line estimate instead of a street path.
  */
@@ -24,12 +24,18 @@ const WMO: Record<number, [string, string]> = {
   71: ['light snow', '🌨️'], 73: ['snow', '🌨️'], 75: ['heavy snow', '❄️'], 80: ['showers', '🌦️'], 81: ['showers', '🌧️'], 82: ['storms', '⛈️'], 95: ['thunderstorm', '⛈️'], 96: ['thunderstorm', '⛈️'], 99: ['thunderstorm', '⛈️'],
 };
 
-let weatherCache: { at: number; days: Record<string, DayWeather> } | null = null;
+const weatherCache = new Map<string, { at: number; days: Record<string, DayWeather> }>();
+const WEATHER_CACHE_MAX = 50;
 
 /** Up to 16 days of Milano weather, by YYYY-MM-DD. Empty on any failure. */
-export async function milanoWeather(): Promise<Record<string, DayWeather>> {
-  if (weatherCache && Date.now() - weatherCache.at < WEATHER_MS) return weatherCache.days;
-  const url = `${METEO()}/v1/forecast?latitude=${MILANO.lat}&longitude=${MILANO.lng}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunset&forecast_days=16&timezone=Europe%2FRome`;
+export const milanoWeather = () => weather(MILANO);
+
+/** Up to 16 days of weather near a point (cached per ~10 km), by YYYY-MM-DD. Empty on any failure. */
+export async function weather(at: LatLng): Promise<Record<string, DayWeather>> {
+  const key = `${at.lat.toFixed(1)},${at.lng.toFixed(1)}`;
+  const cached = weatherCache.get(key);
+  if (cached && Date.now() - cached.at < WEATHER_MS) return cached.days;
+  const url = `${METEO()}/v1/forecast?latitude=${at.lat.toFixed(3)}&longitude=${at.lng.toFixed(3)}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunset&forecast_days=16&timezone=Europe%2FRome`;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
@@ -45,11 +51,12 @@ export async function milanoWeather(): Promise<Record<string, DayWeather>> {
       const sunset = String(d?.sunset?.[i] ?? '').slice(11, 16) || undefined;
       days[day] = { max: Math.round(max), min: Math.round(min), desc, icon, rainChance, rain: rainChance >= RAINY_PERCENT, sunset };
     });
-    weatherCache = { at: Date.now(), days };
+    if (weatherCache.size >= WEATHER_CACHE_MAX) weatherCache.delete(weatherCache.keys().next().value as string);
+    weatherCache.set(key, { at: Date.now(), days });
     return days;
   } catch (e) {
     console.error('Weather lookup failed:', (e as Error).message);
-    return weatherCache?.days ?? {};
+    return cached?.days ?? {};
   }
 }
 
@@ -86,7 +93,14 @@ function route(profile: 'foot' | 'car', a: LatLng, b: LatLng): Promise<Routed | 
   return p;
 }
 
-/** Each hop of each day, in plan order, with the best way over and its street path when known. */
+/** The middle of a set of stops, for the forecast; Milano when there are none. */
+export function centreOf(stops: LatLng[]): LatLng {
+  if (!stops.length) return MILANO;
+  return { lat: stops.reduce((n, s) => n + s.lat, 0) / stops.length, lng: stops.reduce((n, s) => n + s.lng, 0) / stops.length };
+}
+
+/** Each hop of each day, in plan order, with the best way over and its street path when known.
+ *  Rides (metro, train, taxi) follow the road path: close enough to the rails to read right on a map. */
 export async function dayLegs(stops: Stop[], weather: Record<string, DayWeather>): Promise<Leg[]> {
   const hops: [Stop, Stop][] = [];
   for (const day of [...new Set(stops.map((s) => s.day))]) {
@@ -95,9 +109,10 @@ export async function dayLegs(stops: Stop[], weather: Record<string, DayWeather>
   }
   return Promise.all(
     hops.map(async ([a, b]) => {
-      const [foot, car] = await Promise.all([route('foot', a, b), route('car', a, b)]);
+      const far = haversineKm(a, b) > INTERCITY_KM; // nobody walks that, so don't ask for a foot route
+      const [foot, car] = await Promise.all([far ? null : route('foot', a, b), route('car', a, b)]);
       const leg = chooseLeg(a, b, { walkMinutes: foot?.minutes, walkKm: foot?.km, driveMinutes: car?.minutes, driveKm: car?.km, rainy: weather[a.day]?.rain });
-      const path = leg.mode === 'walk' ? foot?.path : leg.mode === 'taxi' ? car?.path : undefined;
+      const path = leg.mode === 'walk' ? foot?.path : car?.path;
       return { ...leg, from: a.id, to: b.id, path };
     }),
   );

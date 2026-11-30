@@ -90,6 +90,15 @@ check "it can't be applied after" 409 -b "$SA" -X POST "${J[@]}" -d '{"action":"
 check "the trip didn't change" 200 -b "$SA" $B/api/trips/$TR
 same "still two stops" "$(jget .stops.length)" "2"
 
+echo "--- a trip to Bergamo is planned round Bergamo"
+check "create a Bergamo trip" 201 -b "$SA" -X POST "${J[@]}" -d '{"title":"Day trip to Bergamo","startDate":"2026-12-05","endDate":"2026-12-05"}' $B/api/trips
+TB=$(jget .id)
+fresh_minute
+check "ask Jelly for Bergamo" 200 -b "$SA" -X POST "${J[@]}" -d '{"day":"2026-12-05"}' $B/api/trips/$TB/jelly
+expect "she is told the trip is round Bergamo" 'around Bergamo' present "$D/groq-req-last.json"
+expect "and to keep each day in one town" 'one town' present "$D/groq-req-last.json"
+check "delete the Bergamo trip" 200 -b "$SA" -X DELETE $B/api/trips/$TB
+
 echo "--- Groq busy"
 fresh_minute
 check "a busy Groq says when to retry 429" 429 -b "$SA" -X POST "${J[@]}" -d '{"brief":"SLOW-DOWN please"}' $B/api/trips/$TR/jelly

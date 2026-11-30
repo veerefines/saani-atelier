@@ -178,7 +178,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
 
           <h3 className="tp-h">{readOnly ? 'Suggest a place' : `Add to ${dayLabel(day)}`}</h3>
           {readOnly && <input className="h-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Why it’s good (optional)" aria-label="Note for Saani" />}
-          <PlaceFinder onPick={addPlace} cta={readOnly ? 'Suggest' : 'Add'} />
+          <PlaceFinder onPick={addPlace} cta={readOnly ? 'Suggest' : 'Add'} near={today[0] ?? stops[0]} />
         </div>
         <div className="tp-map-col">
           <TripMap stops={today} legs={legs} colour={colour} details={details} selected={open} onSelect={setOpen} />

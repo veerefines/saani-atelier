@@ -1,4 +1,4 @@
-import { chooseLeg } from './trip-legs';
+import { chooseLeg, haversineKm } from './trip-legs';
 
 /**
  * Trip planner types and rules, safe to import in the browser (no database here).
@@ -94,7 +94,7 @@ const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
 export const sortDay = (stops: Stop[]) =>
   [...stops].sort((a, b) => (a.time && b.time ? minutesOf(a.time) - minutesOf(b.time) : a.time ? -1 : b.time ? 1 : a.order - b.order));
 
-export type Issue = { day: string; kind: 'overlap' | 'tight' | 'outside' | 'busy' | 'duplicate' | 'budget' | 'meal' | 'rain' | 'early'; message: string };
+export type Issue = { day: string; kind: 'overlap' | 'tight' | 'outside' | 'busy' | 'duplicate' | 'budget' | 'meal' | 'rain' | 'early' | 'far'; message: string };
 /** Enough of a day's forecast for the checks. */
 export type RainByDay = Record<string, { rain: boolean } | undefined>;
 
@@ -104,6 +104,8 @@ const LUNCH = [12 * 60, 14 * 60 + 30] as const;
 /** A full day (this many stops) with no food stop anywhere gets a nudge. */
 const MEAL_DAY = 4;
 const isMeal = (s: Stop) => s.category === 'food';
+/** Two stops this far apart are in different towns. */
+const TOWN_KM = 20;
 
 export const stopsCost = (stops: Stop[]) => stops.reduce((n, s) => n + s.cost, 0);
 
@@ -123,6 +125,8 @@ export function checkPlan(trip: Trip, stops: Stop[], weather: RainByDay = {}): I
     else if (timed.length >= 3 && minutesOf(timed[0].time!) < LUNCH[0] && minutesOf(timed[timed.length - 1].time!) > LUNCH[1] && !timed.some((s) => isMeal(s) && minutesOf(s.time!) >= LUNCH[0] - 30 && minutesOf(s.time!) <= LUNCH[1])) issues.push({ day, kind: 'meal', message: 'No lunch between 12:00 and 14:30.' });
     const wet = weather[day]?.rain ? today.filter((s) => s.outdoor) : [];
     if (wet.length) issues.push({ day, kind: 'rain', message: `Rain is likely. ${wet.map((s) => s.name).join(', ')} ${wet.length > 1 ? 'are' : 'is'} outdoors.` });
+    const hops = today.slice(1).filter((s, i) => haversineKm(today[i], s) > TOWN_KM).length;
+    if (hops > 1) issues.push({ day, kind: 'far', message: `This day goes back and forth between towns ${hops} times. Keep each town together.` });
     for (let i = 1; i < timed.length; i++) {
       const a = timed[i - 1];
       const b = timed[i];

@@ -56,7 +56,7 @@ export default function TripIcon({ name, size = 18, className }: { name: IconNam
 const KINDS = new Set(['food', 'coffee', 'sight', 'museum', 'park', 'shop', 'night', 'other']);
 export const kindIcon = (k?: string): IconName => (k && KINDS.has(k) ? (k as IconName) : 'other');
 
-export const ISSUE_ICON: Record<string, IconName> = { overlap: 'clock', tight: 'route', outside: 'calendar', busy: 'alert', duplicate: 'repeat', budget: 'wallet', meal: 'food', rain: 'rain', early: 'clock' };
+export const ISSUE_ICON: Record<string, IconName> = { overlap: 'clock', tight: 'route', outside: 'calendar', busy: 'alert', duplicate: 'repeat', budget: 'wallet', meal: 'food', rain: 'rain', early: 'clock', far: 'route' };
 
 /** The server sends an emoji; draw our own from what it means. */
 export const weatherIcon = (w: { rain: boolean; desc: string }): IconName => (w.rain || /rain|drizzle|shower|storm/.test(w.desc) ? 'rain' : /clear|sun/.test(w.desc) ? 'sun' : 'cloud');
