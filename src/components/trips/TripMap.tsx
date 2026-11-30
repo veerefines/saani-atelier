@@ -39,6 +39,7 @@ function popupNode(s: Stop, d: Details | undefined, onOpen: () => void): HTMLEle
     const i = document.createElement('img');
     i.src = img;
     i.alt = '';
+    i.onerror = () => i.remove();
     box.appendChild(i);
   }
   const name = document.createElement('b');
