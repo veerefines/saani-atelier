@@ -12,7 +12,7 @@ import { AREA, inArea, type StopSource } from './trips-model';
 
 export type Hit = { name: string; address: string; lat: number; lng: number; source: Extract<StopSource, 'google' | 'osm'>; googlePlaceId?: string; url?: string; rating?: number };
 
-const GOOGLE = () => process.env.GOOGLE_PLACES_BASE_URL || 'https://places.googleapis.com';
+export const GOOGLE = () => process.env.GOOGLE_PLACES_BASE_URL || 'https://places.googleapis.com';
 const OSM = () => process.env.NOMINATIM_BASE_URL || 'https://nominatim.openstreetmap.org';
 const TIMEOUT_MS = 6000;
 const CACHE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -61,7 +61,7 @@ async function osmSearch(q: string): Promise<Hit[]> {
 }
 
 /** Counts a Google lookup against today's allowance; false when it's used up. */
-async function reserveGoogle(): Promise<boolean> {
+export async function reserveGoogle(): Promise<boolean> {
   const id = `places-quota-${new Date().toISOString().slice(0, 10)}`;
   let ok = false;
   const cur = await db.get<{ id: string; createdAt: string; used: number }>('state', id);
@@ -69,7 +69,7 @@ async function reserveGoogle(): Promise<boolean> {
   else if (cur.used < GOOGLE_DAILY_CAP) await db.update<{ id: string; createdAt: string; used: number }>('state', id, (d) => ({ ...d, used: d.used + 1 })).then(() => (ok = true));
   return ok;
 }
-const refundGoogle = () => db.update<{ id: string; createdAt: string; used: number }>('state', `places-quota-${new Date().toISOString().slice(0, 10)}`, (d) => ({ ...d, used: Math.max(0, d.used - 1) })).catch(() => {});
+export const refundGoogle = () => db.update<{ id: string; createdAt: string; used: number }>('state', `places-quota-${new Date().toISOString().slice(0, 10)}`, (d) => ({ ...d, used: Math.max(0, d.used - 1) })).catch(() => {});
 
 export async function searchPlaces(raw: string): Promise<Hit[]> {
   const q = raw.trim().replace(/\s+/g, ' ').slice(0, 100);

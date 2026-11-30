@@ -72,8 +72,21 @@ check "calendar file" 200 -b "$SA" $B/api/trips/$TR/ics
 expect "has events" 'BEGIN:VEVENT'
 expect "with the address" 'Via Finta 1'
 
+echo "--- place details"
+check "details of the Google stop" 200 -b "$SA" "$B/api/trips/$TR/details?refs=$S1,ts_nope"
+expect "with its rating" '"rating":4.6'
+expect "with a review" 'pistachio cornetto'
+expect "unknown refs are skipped" 'ts_nope' absent
+expect "no Google photo name leaks" 'places/gp-fake-cafe/photos' absent
+check "photo is a redirect" 302 -b "$SA" "$B/api/trips/photo?k=gp_gp-fake-cafe&i=0"
+check "a forged photo key is refused" 404 -b "$SA" "$B/api/trips/photo?k=../../etc&i=0"
+check "a photo index out of range is refused" 404 -b "$SA" "$B/api/trips/photo?k=gp_gp-fake-cafe&i=9"
+check "signed out can't fetch photos" 401 "$B/api/trips/photo?k=gp_gp-fake-cafe&i=0"
+
 echo "--- sharing with friends"
 check "unshared friend can't open it" 404 -b "$EF" $B/api/trips/$TR
+check "unshared friend can't read details" 404 -b "$EF" "$B/api/trips/$TR/details?refs=$S1"
+check "unshared friend can't fetch its photos" 404 -b "$EF" "$B/api/trips/photo?k=gp_gp-fake-cafe&i=0"
 check "share with a friend" 200 -b "$SA" -X PATCH "${J[@]}" -d '{"sharedWith":["envfriend","not-a-friend"]}' $B/api/trips/$TR
 check "the friend sees it in their list" 200 -b "$EF" $B/api/trips
 expect "listed" 'Christmas weekend'
@@ -81,6 +94,7 @@ check "the other friend doesn't" 200 -b "$FR" $B/api/trips
 expect "not listed" 'Christmas weekend' absent
 check "the friend can open it" 200 -b "$EF" $B/api/trips/$TR
 expect "no friend list leaked" '"friends":\[\]'
+check "the friend can fetch its photos" 302 -b "$EF" "$B/api/trips/photo?k=gp_gp-fake-cafe&i=0"
 check "the friend can't add stops 403" 403 -b "$EF" -X POST "${J[@]}" -d "{\"placeId\":\"$GUIDE\",\"day\":\"2026-12-06\"}" $B/api/trips/$TR/stops
 check "the friend can't edit the trip 403" 403 -b "$EF" -X PATCH "${J[@]}" -d '{"title":"x"}' $B/api/trips/$TR
 check "a token from another person is refused" 400 -b "$EF" -X POST "${J[@]}" -d "{\"token\":\"$TOK\"}" $B/api/trips/$TR/suggestions

@@ -24,6 +24,24 @@ http
       });
       return;
     }
+    if (req.method === 'GET' && url.pathname.startsWith('/v1/places/')) {
+      if (req.headers['x-goog-api-key'] !== 'test-places-key') return send(res, 403, {});
+      if (url.pathname === '/v1/places/gp-fake-cafe/photos/p1/media') return send(res, 200, { photoUri: 'https://lh3.googleusercontent.com/fake-cafe-p1' });
+      if (url.pathname === '/v1/places/gp-fake-cafe')
+        return send(res, 200, {
+          id: 'gp-fake-cafe',
+          rating: 4.6,
+          userRatingCount: 812,
+          priceLevel: 'PRICE_LEVEL_MODERATE',
+          regularOpeningHours: { weekdayDescriptions: ['Monday: 7:00 AM – 7:00 PM'] },
+          editorialSummary: { text: 'Tiny espresso bar with famous cornetti.' },
+          googleMapsUri: 'https://maps.google.com/?cid=1',
+          reviews: [{ rating: 5, text: { text: 'The pistachio cornetto is worth the queue.' }, relativePublishTimeDescription: 'a week ago', authorAttribution: { displayName: 'Giulia R.' } }],
+          photos: [{ name: 'places/gp-fake-cafe/photos/p1', authorAttributions: [{ displayName: 'Marco' }] }],
+        });
+      return send(res, 404, {});
+    }
+    if (url.pathname === '/wiki/w/api.php') return send(res, 200, { query: { geosearch: [], pages: {} } });
     if (url.pathname === '/osm/search') {
       const q = (url.searchParams.get('q') || '').toLowerCase();
       if (q.includes('onlyosm')) return send(res, 200, [{ name: 'Only OSM Library', display_name: 'Only OSM Library, Via Mappa 2, Milano', lat: '45.48', lon: '9.2', osm_type: 'node', osm_id: 42 }]);
