@@ -1,58 +1,28 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/upload-client';
+import type { Details } from '@/lib/place-details';
 import { checkPlan, dayList, sortDay, stopsCost, type Stop, type Suggestion, type Trip } from '@/lib/trips-model';
 import PlaceFinder, { type Pick } from './PlaceFinder';
+import { StopCard, LegBubble, dayColour, type LegView } from './StopCard';
+import StopDrawer from './StopDrawer';
 
 const TripMap = dynamic(() => import('./TripMap'), { ssr: false, loading: () => <div className="tp-map" /> });
 
 type Friend = { id: string; name: string };
 export type TripData = { trip: Trip; stops: Stop[]; suggestions: Suggestion[]; friends: Friend[] };
+type Weather = { max: number; min: number; desc: string; icon: string; rainChance: number; rain: boolean; sunset?: string };
+export type MapLeg = LegView & { from: string; to: string; path?: [number, number][] };
+type World = { weather: Record<string, Weather>; legs: MapLeg[] };
 
+const MAX_REFS = 12;
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const SOURCE: Record<string, string> = { guide: 'from your guide', event: 'event', google: 'Google', osm: 'OpenStreetMap' };
-const mapsUrl = (s: { name: string; lat: number; lng: number }) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name)}%20${s.lat},${s.lng}`;
+const ISSUE_ICON: Record<string, string> = { overlap: '⏱️', tight: '🏃', outside: '📅', busy: '🥵', duplicate: '🔁', budget: '💸', meal: '🍽️', rain: '☔', early: '⏰' };
 
-function StopRow({ s, n, readOnly, first, last, onSave, onDelete, onMove }: { s: Stop; n: number; readOnly: boolean; first: boolean; last: boolean; onSave: (patch: Record<string, unknown>) => void; onDelete: () => void; onMove: (dir: -1 | 1) => void }) {
-  const [note, setNote] = useState(s.note);
-  const [cost, setCost] = useState(s.cost ? String(s.cost) : '');
-  return (
-    <li className="tp-stop">
-      <span className="tp-num" aria-hidden="true">{n}</span>
-      <div className="tp-stop-main">
-        <b>{s.name}</b> <em className="tp-tag">{SOURCE[s.source]}</em>
-        <small>{s.address}</small>
-        {readOnly ? (
-          <small>{[s.time, s.minutes ? `${s.minutes} min` : '', s.cost ? `€${s.cost}` : '', s.note].filter(Boolean).join(' · ')}</small>
-        ) : (
-          <div className="tp-fields">
-            <input type="time" aria-label="Time" value={s.time ?? ''} onChange={(e) => onSave({ time: e.target.value })} />
-            <input type="number" min={5} max={720} step={5} aria-label="Minutes" placeholder="min" value={s.minutes ?? ''} onChange={(e) => onSave({ minutes: e.target.value })} />
-            <input inputMode="decimal" aria-label="Cost in euro" placeholder="€" value={cost} onChange={(e) => setCost(e.target.value)} onBlur={() => Number(cost || 0) !== s.cost && onSave({ cost: cost || 0 })} />
-            <input aria-label="Note" placeholder="note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== s.note && onSave({ note })} />
-          </div>
-        )}
-        <a className="tp-link" href={mapsUrl(s)} target="_blank" rel="noreferrer">Open in Maps ↗</a>
-      </div>
-      {!readOnly && (
-        <span className="tp-actions">
-          {!s.time && (
-            <>
-              <button className="cn-btn" aria-label="Move up" disabled={first} onClick={() => onMove(-1)}>↑</button>
-              <button className="cn-btn" aria-label="Move down" disabled={last} onClick={() => onMove(1)}>↓</button>
-            </>
-          )}
-          <button className="cn-btn danger" aria-label={`Remove ${s.name}`} onClick={onDelete}>✕</button>
-        </span>
-      )}
-    </li>
-  );
-}
-
-/** One trip: days, stops, map, plan checks, budget, sharing. A friend sees it read-only and can suggest places. */
+/** One trip: hero, day chips with weather, photo stop cards with how to get between them, a live map, sharing. */
 export default function TripBoard({ initial, readOnly }: { initial: TripData; readOnly: boolean }) {
   const router = useRouter();
   const [data, setData] = useState(initial);
@@ -61,10 +31,29 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
   const [day, setDay] = useState(days[0]);
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
+  const [world, setWorld] = useState<World>({ weather: {}, legs: [] });
+  const [details, setDetails] = useState<Record<string, Details>>({});
+  const [open, setOpen] = useState<string | null>(null);
 
+  const colour = dayColour(days.indexOf(day));
   const today = useMemo(() => sortDay(stops.filter((s) => s.day === day)), [stops, day]);
-  const issues = useMemo(() => checkPlan(trip, stops), [trip, stops]);
+  const issues = useMemo(() => checkPlan(trip, stops, world.weather), [trip, stops, world.weather]);
+  const legs = useMemo(() => world.legs.filter((l) => today.some((s) => s.id === l.from)), [world.legs, today]);
   const spent = stopsCost(stops);
+  const opened = today.find((s) => s.id === open) ?? null;
+  const weather = world.weather[day];
+
+  useEffect(() => {
+    api<World>(`/api/trips/${trip.id}/world`, 'GET').then(setWorld).catch(() => undefined); // weather and routes are extras
+  }, [trip.id, stops]);
+
+  const missing = today.map((s) => s.id).filter((id) => !details[id]).slice(0, MAX_REFS).join(',');
+  useEffect(() => {
+    if (!missing) return;
+    api<{ details: Record<string, Details> }>(`/api/trips/${trip.id}/details?refs=${missing}`, 'GET')
+      .then((r) => setDetails((d) => ({ ...d, ...r.details })))
+      .catch(() => undefined); // cards still show without photos
+  }, [missing, trip.id]);
 
   const reload = async () => setData(await api<TripData>(`/api/trips/${trip.id}`, 'GET'));
   const run = async (fn: () => Promise<unknown>) => {
@@ -77,13 +66,14 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
     }
   };
 
+  const untimed = today.filter((x) => !x.time);
   const move = (s: Stop, dir: -1 | 1) => {
-    const untimed = today.filter((x) => !x.time);
-    const i = untimed.findIndex((x) => x.id === s.id);
+    const order = [...untimed];
+    const i = order.findIndex((x) => x.id === s.id);
     const j = i + dir;
-    if (j < 0 || j >= untimed.length) return;
-    [untimed[i], untimed[j]] = [untimed[j], untimed[i]];
-    const ids = [...today.filter((x) => x.time), ...untimed].map((x) => x.id);
+    if (i < 0 || j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]];
+    const ids = [...today.filter((x) => x.time), ...order].map((x) => x.id);
     return run(() => api(`/api/trips/${trip.id}/stops/reorder`, 'POST', { day, ids }));
   };
 
@@ -93,50 +83,78 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
   const toggleFriend = (id: string) =>
     run(() => api(`/api/trips/${trip.id}`, 'PATCH', { sharedWith: trip.sharedWith.includes(id) ? trip.sharedWith.filter((f) => f !== id) : [...trip.sharedWith, id] }));
 
+  const closeDrawer = useCallback(() => setOpen(null), []);
+  const budgetPct = trip.budget ? Math.min(100, Math.round((spent / trip.budget) * 100)) : 0;
+  const u = opened ? untimed.findIndex((x) => x.id === opened.id) : -1;
+
   return (
     <div className="tp-board">
       {err && <p className="h-err" role="alert">{err}</p>}
-      <p className="tp-meta">
-        {dayLabel(trip.startDate)} – {dayLabel(trip.endDate)} · {stops.length} stop{stops.length === 1 ? '' : 's'}
-        {spent > 0 && ` · €${Math.round(spent)}${trip.budget ? ` of €${Math.round(trip.budget)}` : ''}`}
-        {' · '}
-        <a href={`/api/trips/${trip.id}/ics`}>Add to my calendar (.ics)</a>
-      </p>
+
+      <section className="tp-hero" aria-label="Trip at a glance">
+        <div className="tp-stat"><small>When</small><b>{dayLabel(trip.startDate)} – {dayLabel(trip.endDate)}</b></div>
+        <div className="tp-stat"><small>Stops</small><b>{stops.length}</b></div>
+        <div className="tp-stat">
+          <small>Spent</small>
+          <b>€{Math.round(spent)}{trip.budget ? <small> of €{Math.round(trip.budget)}</small> : null}</b>
+          {trip.budget ? <span className="tp-bar" aria-hidden="true"><i style={{ width: `${budgetPct}%` }} className={spent > trip.budget ? 'over' : ''} /></span> : null}
+        </div>
+        <a className="cn-btn ghost tp-ics" href={`/api/trips/${trip.id}/ics`}>📅 Add to calendar</a>
+      </section>
+
+      <div className="tp-chips" role="tablist" aria-label="Days">
+        {days.map((d, i) => {
+          const w = world.weather[d];
+          const n = stops.filter((s) => s.day === d).length;
+          return (
+            <button key={d} role="tab" aria-selected={d === day} className={d === day ? 'on' : ''} style={{ '--day': dayColour(i) } as React.CSSProperties} onClick={() => { setDay(d); setOpen(null); }}>
+              <span className="tp-chip-day">Day {i + 1}</span>
+              <b>{dayLabel(d)}</b>
+              <small>{w ? `${w.icon} ${w.max}°/${w.min}°` : '—'} · {n} stop{n === 1 ? '' : 's'}</small>
+            </button>
+          );
+        })}
+      </div>
 
       {issues.length > 0 && (
         <ul className="tp-issues" aria-label="Things to check">
           {issues.map((i, k) => (
-            <li key={k} className={i.kind}>⚠️ {i.day === trip.startDate && i.kind === 'budget' ? '' : `${dayLabel(i.day)}: `}{i.message}</li>
+            <li key={k} className={i.kind}>
+              <span aria-hidden="true">{ISSUE_ICON[i.kind] ?? '⚠️'}</span> {i.kind === 'budget' ? '' : `${dayLabel(i.day)}: `}{i.message}
+            </li>
           ))}
         </ul>
       )}
 
-      <div className="tp-tabs" role="tablist" aria-label="Days">
-        {days.map((d) => (
-          <button key={d} role="tab" aria-selected={d === day} className={d === day ? 'on' : ''} onClick={() => setDay(d)}>
-            {dayLabel(d)}
-            <small>{stops.filter((s) => s.day === d).length || ''}</small>
-          </button>
-        ))}
-      </div>
-
       <div className="tp-cols">
-        <div>
-          {today.length === 0 ? <p className="tp-note">Nothing planned for this day yet.</p> : (
-            <ol className="tp-stops">
+        <div className="tp-plan">
+          {weather && (
+            <p className="tp-forecast">
+              {weather.icon} {weather.desc}, {weather.max}° · {weather.rainChance}% rain{weather.sunset ? ` · sunset ${weather.sunset}` : ''}
+            </p>
+          )}
+          {today.length === 0 ? (
+            <p className="tp-empty">Nothing planned for {dayLabel(day)} yet. Search below to add a place.</p>
+          ) : (
+            <ol className="tp-timeline">
               {today.map((s, i) => {
-                const untimed = today.filter((x) => !x.time);
-                const u = untimed.findIndex((x) => x.id === s.id);
-                return <StopRow key={s.id + s.updatedAt} s={s} n={i + 1} readOnly={readOnly} first={u <= 0} last={u === untimed.length - 1} onSave={(p) => run(() => api(`/api/trips/${trip.id}/stops/${s.id}`, 'PATCH', p))} onDelete={() => run(() => api(`/api/trips/${trip.id}/stops/${s.id}`, 'DELETE'))} onMove={(dir) => move(s, dir)} />;
+                const leg = legs.find((l) => l.from === s.id);
+                return (
+                  <Fragment key={s.id}>
+                    <StopCard s={s} n={i + 1} colour={colour} details={details[s.id]} selected={open === s.id} onOpen={() => setOpen(s.id)} />
+                    {leg && i < today.length - 1 && <LegBubble leg={leg} />}
+                  </Fragment>
+                );
               })}
             </ol>
           )}
+
           <h3 className="tp-h">{readOnly ? 'Suggest a place' : `Add to ${dayLabel(day)}`}</h3>
           {readOnly && <input className="h-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Why it’s good (optional)" aria-label="Note for Saani" />}
           <PlaceFinder onPick={addPlace} cta={readOnly ? 'Suggest' : 'Add'} />
         </div>
-        <div>
-          <TripMap stops={today} />
+        <div className="tp-map-col">
+          <TripMap stops={today} legs={legs} colour={colour} details={details} selected={open} onSelect={setOpen} />
         </div>
       </div>
 
@@ -175,6 +193,22 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
             Delete trip
           </button>
         </section>
+      )}
+
+      {opened && (
+        <StopDrawer
+          key={opened.id + opened.updatedAt}
+          s={opened}
+          n={today.indexOf(opened) + 1}
+          colour={colour}
+          details={details[opened.id]}
+          readOnly={readOnly}
+          canMove={u >= 0 ? { up: u > 0, down: u < untimed.length - 1 } : undefined}
+          onMove={(dir) => move(opened, dir)}
+          onClose={closeDrawer}
+          onSave={(p) => run(() => api(`/api/trips/${trip.id}/stops/${opened.id}`, 'PATCH', p))}
+          onDelete={() => { setOpen(null); run(() => api(`/api/trips/${trip.id}/stops/${opened.id}`, 'DELETE')); }}
+        />
       )}
     </div>
   );
