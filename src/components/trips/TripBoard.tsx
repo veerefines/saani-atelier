@@ -10,6 +10,7 @@ import PlaceFinder, { type Pick } from './PlaceFinder';
 import { StopCard, LegBubble, dayColour, type LegView } from './StopCard';
 import StopDrawer from './StopDrawer';
 import JellyPanel from './JellyPanel';
+import TripTips from './TripTips';
 import TripIcon, { ISSUE_ICON, weatherIcon, type IconName } from './TripIcon';
 import TripBudget from './TripBudget';
 import { useJelly } from '@/components/jelly/bus';
@@ -187,6 +188,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
       </>}
 
       {tab === 'budget' && <TripBudget trip={trip} stops={stops} days={days} legCost={legCost} dayLabel={dayLabel} />}
+      {tab === 'budget' && <TripTips stops={stops} weather={world.weather} legs={world.legs} dayLabel={dayLabel} />}
 
       {tab === 'friends' && (
         <section className="tp-sug">
@@ -231,7 +233,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
             <button type="button" className="tp-jelly-close" onClick={() => setJelly(false)} aria-label="Close Jelly's planner">
               <TripIcon name="close" size={18} />
             </button>
-            <JellyPanel tripId={trip.id} day={day} dayLabel={dayLabel} onApplied={reload} />
+            <JellyPanel tripId={trip.id} day={day} stops={stops} dayLabel={dayLabel} onApplied={reload} />
           </div>
         </>
       )}

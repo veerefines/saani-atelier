@@ -4,15 +4,45 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/upload-client';
 import type { Details } from '@/lib/place-details';
 import type { Proposal } from '@/lib/trip-jelly';
+import { sortDay, type Stop } from '@/lib/trips-model';
 import { photoSrc } from './StopCard';
 import TripIcon, { kindIcon } from './TripIcon';
 
-type Props = { tripId: string; day: string; dayLabel: (d: string) => string; onApplied: () => Promise<unknown> };
+type Props = { tripId: string; day: string; stops: Stop[]; dayLabel: (d: string) => string; onApplied: () => Promise<unknown> };
 const OP = { add: 'Add', move: 'Move', remove: 'Drop' } as const;
 const MAX_REFS = 12;
 
+type Row = { key: string; name: string; time?: string; mark: '' | 'add' | 'remove' | 'move' };
+
+/** Each of the proposal's days now and after the changes Saani has kept ticked. */
+const diffDays = (p: Proposal, stops: Stop[], skip: number[]) =>
+  p.days.map((d) => {
+    const now = sortDay(stops.filter((s) => s.day === d));
+    const kept = p.changes.filter((_, i) => !skip.includes(i));
+    const gone = new Set(kept.filter((c) => c.op === 'remove' || (c.op === 'move' && c.day && c.day !== d)).map((c) => c.stopId));
+    const moved = new Map(kept.filter((c) => c.op === 'move').map((c) => [c.stopId, c]));
+    const stay: Row[] = now.filter((s) => !gone.has(s.id)).filter((s) => (moved.get(s.id)?.day ?? d) === d)
+      .map((s) => ({ key: s.id, name: s.name, time: moved.get(s.id)?.time ?? s.time, mark: moved.has(s.id) ? 'move' : '' }));
+    const inbound: Row[] = kept.filter((c) => c.op === 'move' && c.day === d && !now.some((s) => s.id === c.stopId))
+      .map((c, i) => ({ key: `in${i}`, name: c.stopName ?? '', time: c.time, mark: 'move' }));
+    const added: Row[] = kept.filter((c) => c.op === 'add' && (c.day ?? p.days[0]) === d)
+      .map((c, i) => ({ key: `add${i}`, name: c.place?.name ?? '', time: c.time, mark: 'add' }));
+    const after = [...stay, ...inbound, ...added].sort((a, b) => (a.time ?? '99') < (b.time ?? '99') ? -1 : 1);
+    const before: Row[] = now.map((s) => ({ key: s.id, name: s.name, time: s.time, mark: gone.has(s.id) ? 'remove' : '' }));
+    return { d, before, after };
+  });
+
+const DiffCol = ({ title, rows }: { title: string; rows: Row[] }) => (
+  <div>
+    <small>{title}</small>
+    {rows.length === 0 ? <p className="tp-note">Nothing</p> : (
+      <ol>{rows.map((r) => <li key={r.key} className={r.mark}>{r.time && <time>{r.time}</time>} {r.name}</li>)}</ol>
+    )}
+  </div>
+);
+
 /** Jelly plans days for Saani: she proposes changes with photos and reasons, Saani picks what to keep. */
-export default function JellyPanel({ tripId, day, dayLabel, onApplied }: Props) {
+export default function JellyPanel({ tripId, day, stops, dayLabel, onApplied }: Props) {
   const [ready, setReady] = useState(true);
   const [list, setList] = useState<Proposal[]>([]);
   const [brief, setBrief] = useState('');
@@ -132,6 +162,13 @@ export default function JellyPanel({ tripId, day, dayLabel, onApplied }: Props) 
                 })}
               </ul>
             )}
+            {p.changes.length > 0 && diffDays(p, stops, skip).map(({ d, before, after }) => (
+              <div key={d} className="tp-diff" aria-label={`${dayLabel(d)} before and after`}>
+                <b>{dayLabel(d)}</b>
+                <DiffCol title="Now" rows={before} />
+                <DiffCol title="With Jelly" rows={after} />
+              </div>
+            ))}
             {p.after.length > 0 && (
               <ul className="tp-prop-left" aria-label="Still to check after these changes">
                 {p.after.map((x, k) => <li key={k}><TripIcon name="alert" size={14} /> {x.kind === 'budget' ? '' : `${dayLabel(x.day)}: `}{x.message}</li>)}

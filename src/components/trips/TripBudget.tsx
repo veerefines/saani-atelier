@@ -4,6 +4,13 @@ import type { Stop, Trip } from '@/lib/trips-model';
 import TripIcon, { kindIcon } from './TripIcon';
 import { dayColour } from './StopCard';
 
+/** A conic-gradient ring: one slice per kind, in order. */
+const donut = (parts: [string, number][], total: number) => {
+  let at = 0;
+  const stops = parts.map(([, n], i) => { const from = at; at += (n / total) * 100; return `${dayColour(i)} ${from}% ${at}%`; });
+  return `conic-gradient(${stops.join(', ')})`;
+};
+
 type Props = { trip: Trip; stops: Stop[]; days: string[]; legCost: number; dayLabel: (d: string) => string };
 
 const euro = (n: number) => `€${Math.round(n).toLocaleString('en-GB')}`;
@@ -55,9 +62,13 @@ export default function TripBudget({ trip, stops, days, legCost, dayLabel }: Pro
         {byKind.length === 0 ? (
           <p className="tp-note">Add a cost to a stop to see it here.</p>
         ) : (
+          <div className="tp-bud-split">
+          <span className="tp-donut" style={{ background: donut(byKind, spent) }} role="img" aria-label={byKind.map(([k, n]) => `${k} ${euro(n)}`).join(', ')}>
+            <b>{euro(spent)}</b>
+          </span>
           <ul className="tp-bud-kinds">
-            {byKind.map(([k, n]) => (
-              <li key={k}>
+            {byKind.map(([k, n], i) => (
+              <li key={k} style={{ '--day': dayColour(i) } as React.CSSProperties}>
                 <TripIcon name={kindIcon(k)} size={18} />
                 <span>{k}</span>
                 <b>{euro(n)}</b>
@@ -65,6 +76,7 @@ export default function TripBudget({ trip, stops, days, legCost, dayLabel }: Pro
               </li>
             ))}
           </ul>
+          </div>
         )}
       </section>
 

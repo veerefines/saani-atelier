@@ -993,3 +993,30 @@
   .tp-jelly-pop { animation: none; }
   .tp-tabs button { transition: none; }
 }
+
+/* ---- cost donut beside the kinds ---- */
+.tp-bud-split { display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: center; }
+.tp-donut { position: relative; width: 132px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; }
+.tp-donut::before { content: ''; position: absolute; inset: 22px; border-radius: 50%; background: var(--cn-paper, #fff); }
+.tp-donut b { position: relative; font-size: 1.05rem; }
+.tp-bud-kinds li .tp-ic { color: var(--day); }
+@media (max-width: 480px) { .tp-bud-split { grid-template-columns: 1fr; justify-items: center; } .tp-bud-kinds { width: 100%; } }
+
+/* ---- tips and packing ---- */
+.tp-tips { margin-top: 14px; }
+.tp-tip-list, .tp-pack { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; font-size: 0.9rem; }
+.tp-tip-list li, .tp-pack li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
+.tp-tip-list .tp-ic { color: var(--cn-ink-soft); margin-top: 2px; }
+.tp-pack .tp-ic { color: #1f8a4c; margin-top: 3px; }
+
+/* ---- Jelly's before / after for each day ---- */
+.tp-diff { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 10px; border-radius: 12px; background: color-mix(in srgb, #7b4bb8 6%, transparent); font-size: 0.85rem; }
+.tp-diff > b { grid-column: 1 / -1; }
+.tp-diff small { color: var(--cn-ink-faint); text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.7rem; }
+.tp-diff ol { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
+.tp-diff li { padding: 2px 6px; border-radius: 6px; }
+.tp-diff time { color: var(--cn-ink-faint); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.tp-diff li.add { background: #e3f6ea; color: #1f8a4c; }
+.tp-diff li.move { background: #e6eefb; color: #2f6fb0; }
+.tp-diff li.remove { background: #fde8e4; color: #c23a22; text-decoration: line-through; }
+.tp-diff .tp-note { margin: 4px 0 0; }
