@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/upload-client';
 import type { Details } from '@/lib/place-details';
 import type { Proposal } from '@/lib/trip-jelly';
-import { KIND_ICON, photoSrc } from './StopCard';
+import { photoSrc } from './StopCard';
+import TripIcon, { kindIcon } from './TripIcon';
 
 type Props = { tripId: string; day: string; dayLabel: (d: string) => string; onApplied: () => Promise<unknown> };
 const OP = { add: 'Add', move: 'Move', remove: 'Drop' } as const;
@@ -77,7 +78,7 @@ export default function JellyPanel({ tripId, day, dayLabel, onApplied }: Props) 
   return (
     <section className="tp-jelly" aria-label="Plan with Jelly">
       <header className="tp-jelly-head">
-        <span className="tp-jelly-face" aria-hidden="true">🪼</span>
+        <span className="tp-jelly-face" aria-hidden="true"><TripIcon name="sparkle" size={22} /></span>
         <div>
           <h3>Plan with Jelly</h3>
           <small>She looks up real places, fixes clashes and plans up to three days from {dayLabel(day)}. Nothing changes until you apply.</small>
@@ -86,7 +87,7 @@ export default function JellyPanel({ tripId, day, dayLabel, onApplied }: Props) 
       {ready ? (
         <div className="tp-jelly-ask">
           <textarea value={brief} onChange={(e) => setBrief(e.target.value)} maxLength={300} rows={2} placeholder="Lots of food, a rooftop at sunset, nothing too early…" aria-label="What should Jelly plan for?" />
-          <button type="button" className="cn-btn" disabled={busy} onClick={ask}>{busy ? 'Jelly is planning…' : '✨ Ask Jelly to plan'}</button>
+          <button type="button" className="cn-btn" disabled={busy} onClick={ask}>{busy ? 'Jelly is planning…' : <><TripIcon name="sparkle" size={16} /> Ask Jelly to plan</>}</button>
         </div>
       ) : (
         <p className="tp-note">Jelly is asleep until the assistant is switched on.</p>
@@ -111,18 +112,18 @@ export default function JellyPanel({ tripId, day, dayLabel, onApplied }: Props) 
                   const d = details[`${p.id}:${i}`];
                   const img = photoSrc(d);
                   const name = c.place?.name ?? c.stopName ?? '';
-                  const icon = c.op === 'add' ? KIND_ICON[c.category ?? 'other'] : c.op === 'move' ? '↔️' : '✂️';
-                  const when = [c.day ? dayLabel(c.day) : '', c.time, c.minutes ? `${c.minutes} min` : '', d?.rating ? `★ ${d.rating.toFixed(1)}${d.count ? ` (${d.count.toLocaleString('en-GB')})` : ''}` : ''].filter(Boolean).join(' · ');
+                  const icon = c.op === 'add' ? kindIcon(c.category) : c.op === 'move' ? 'swap' : 'minus';
+                  const when = [c.day ? dayLabel(c.day) : '', c.time, c.minutes ? `${c.minutes} min` : '', d?.rating ? `${d.rating.toFixed(1)} stars${d.count ? ` (${d.count.toLocaleString('en-GB')})` : ''}` : ''].filter(Boolean).join(' · ');
                   return (
                     <li key={i} className={`${c.op}${skip.includes(i) ? ' off' : ''}`}>
                       <label>
                         <input type="checkbox" checked={!skip.includes(i)} onChange={() => toggle(p.id, i)} aria-label={`Keep: ${OP[c.op]} ${name}`} />
-                        <span className="tp-prop-thumb">{img ? <img src={img} alt="" loading="lazy" width={64} height={64} /> : <span aria-hidden="true">{icon}</span>}</span>
+                        <span className="tp-prop-thumb">{img ? <img src={img} alt="" loading="lazy" width={64} height={64} /> : <span aria-hidden="true"><TripIcon name={icon} size={24} /></span>}</span>
                         <span className="tp-prop-body">
                           <b><em className={`tp-op ${c.op}`}>{OP[c.op]}</em> {name}</b>
                           {when && <small>{when}</small>}
                           {c.why && <small className="tp-prop-why">{c.why}</small>}
-                          {c.tip && <small className="tp-card2-tip">💡 {c.tip}</small>}
+                          {c.tip && <small className="tp-card2-tip"><TripIcon name="bulb" size={13} /> {c.tip}</small>}
                           {d?.summary && <small className="tp-prop-why">{d.summary}</small>}
                         </span>
                       </label>
@@ -133,7 +134,7 @@ export default function JellyPanel({ tripId, day, dayLabel, onApplied }: Props) 
             )}
             {p.after.length > 0 && (
               <ul className="tp-prop-left" aria-label="Still to check after these changes">
-                {p.after.map((x, k) => <li key={k}>⚠️ {x.kind === 'budget' ? '' : `${dayLabel(x.day)}: `}{x.message}</li>)}
+                {p.after.map((x, k) => <li key={k}><TripIcon name="alert" size={14} /> {x.kind === 'budget' ? '' : `${dayLabel(x.day)}: `}{x.message}</li>)}
               </ul>
             )}
             <div className="tp-prop-actions">

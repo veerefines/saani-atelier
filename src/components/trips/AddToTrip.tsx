@@ -5,9 +5,10 @@ import Link from 'next/link';
 import './trips.css';
 import { api } from '@/lib/upload-client';
 import { dayList, type Trip } from '@/lib/trips-model';
+import TripIcon from './TripIcon';
 
 /** "Add to a trip" for a guide place or an event: pick the trip and the day. */
-export default function AddToTrip({ placeId, eventId, label = '🗺️ Add to a trip' }: { placeId?: string; eventId?: string; label?: string }) {
+export default function AddToTrip({ placeId, eventId, label = 'Add to a trip' }: { placeId?: string; eventId?: string; label?: string }) {
   const [open, setOpen] = useState(false);
   const [trips, setTrips] = useState<Trip[] | null>(null);
   const [tripId, setTripId] = useState('');
@@ -34,7 +35,7 @@ export default function AddToTrip({ placeId, eventId, label = '🗺️ Add to a 
     setMsg('');
     try {
       await api(`/api/trips/${tripId}/stops`, 'POST', { placeId, eventId, day });
-      setMsg('Added ✓');
+      setMsg('Added');
     } catch (x) {
       setMsg((x as Error).message);
     }
@@ -44,7 +45,7 @@ export default function AddToTrip({ placeId, eventId, label = '🗺️ Add to a 
   if (!open)
     return (
       <button type="button" className="pc-btn" onClick={() => setOpen(true)}>
-        {label}
+        <TripIcon name="map" size={15} /> {label}
       </button>
     );
   return (
@@ -86,7 +87,7 @@ export default function AddToTrip({ placeId, eventId, label = '🗺️ Add to a 
       )}
       {msg && <small role="status">{msg}</small>}
       <button type="button" className="pc-btn" aria-label="Close" onClick={() => setOpen(false)}>
-        ✕
+        <TripIcon name="close" size={15} />
       </button>
     </span>
   );

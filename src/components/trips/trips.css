@@ -817,3 +817,19 @@
 @media (prefers-reduced-motion: reduce) {
   .tp-jelly-face, .tp-prop { animation: none; }
 }
+
+/* drawn icons sit on the text baseline */
+.tp-ic {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.18em;
+}
+.cn-btn .tp-ic,
+.pc-btn .tp-ic {
+  margin-right: 2px;
+}
+.tp-jelly-face .tp-ic,
+.tp-thumb-icon .tp-ic,
+.tp-prop-thumb .tp-ic {
+  vertical-align: middle;
+}

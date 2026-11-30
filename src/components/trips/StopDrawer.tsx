@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Details } from '@/lib/place-details';
 import { CATEGORIES, type Stop } from '@/lib/trips-model';
-import { KIND_ICON, photoSrc } from './StopCard';
+import { photoSrc } from './StopCard';
+import TripIcon, { kindIcon } from './TripIcon';
 
 const https = (u?: string) => (u && /^https:\/\//.test(u) ? u : undefined);
 const mapsUrl = (s: Stop) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name)}%20${s.lat},${s.lng}`;
@@ -35,7 +36,7 @@ export default function StopDrawer({ s, n, colour, details, readOnly, canMove, o
   return (
     <div className="tp-sheet-back" onClick={onClose}>
       <aside ref={box} tabIndex={-1} className="tp-sheet" role="dialog" aria-modal="true" aria-label={s.name} style={{ '--day': colour } as React.CSSProperties} onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="tp-sheet-x" aria-label="Close" onClick={onClose}>✕</button>
+        <button type="button" className="tp-sheet-x" aria-label="Close" onClick={onClose}><TripIcon name="close" /></button>
         {photos.length > 0 ? (
           <div className="tp-gallery">
             {photos.map((p, i) => (
@@ -46,7 +47,7 @@ export default function StopDrawer({ s, n, colour, details, readOnly, canMove, o
             ))}
           </div>
         ) : (
-          <div className="tp-gallery-empty" aria-hidden="true">{KIND_ICON[s.category ?? 'other']}</div>
+          <div className="tp-gallery-empty"><TripIcon name={kindIcon(s.category)} size={48} /></div>
         )}
 
         <header className="tp-sheet-head">
@@ -59,19 +60,19 @@ export default function StopDrawer({ s, n, colour, details, readOnly, canMove, o
 
         {details?.rating ? (
           <p className="tp-rating">
-            <b>★ {details.rating.toFixed(1)}</b> {details.count ? `${details.count.toLocaleString('en-GB')} reviews` : ''} {details.price ? `· ${'€'.repeat(details.price)}` : ''}
+            <b><TripIcon name="star" size={16} /> {details.rating.toFixed(1)}</b> {details.count ? `${details.count.toLocaleString('en-GB')} reviews` : ''} {details.price ? `· ${'€'.repeat(details.price)}` : ''}
           </p>
         ) : null}
         {details?.summary && <p className="tp-summary">{details.summary}</p>}
 
         <div className="tp-sheet-actions">
-          <a className="cn-btn" href={dirUrl(s)} target="_blank" rel="noopener noreferrer">Directions ↗</a>
-          <a className="cn-btn ghost" href={https(details?.mapsUrl) ?? mapsUrl(s)} target="_blank" rel="noopener noreferrer">Google Maps ↗</a>
-          {site && <a className="cn-btn ghost" href={site} target="_blank" rel="noopener noreferrer">Website ↗</a>}
+          <a className="cn-btn" href={dirUrl(s)} target="_blank" rel="noopener noreferrer"><TripIcon name="directions" /> Directions</a>
+          <a className="cn-btn ghost" href={https(details?.mapsUrl) ?? mapsUrl(s)} target="_blank" rel="noopener noreferrer"><TripIcon name="map" /> Google Maps</a>
+          {site && <a className="cn-btn ghost" href={site} target="_blank" rel="noopener noreferrer"><TripIcon name="arrow" /> Website</a>}
           {!readOnly && canMove && (
             <>
-              <button type="button" className="cn-btn ghost" aria-label="Move earlier" disabled={!canMove.up} onClick={() => onMove(-1)}>↑ Earlier</button>
-              <button type="button" className="cn-btn ghost" aria-label="Move later" disabled={!canMove.down} onClick={() => onMove(1)}>↓ Later</button>
+              <button type="button" className="cn-btn ghost" aria-label="Move earlier" disabled={!canMove.up} onClick={() => onMove(-1)}><TripIcon name="up" /> Earlier</button>
+              <button type="button" className="cn-btn ghost" aria-label="Move later" disabled={!canMove.down} onClick={() => onMove(1)}><TripIcon name="down" /> Later</button>
             </>
           )}
         </div>
@@ -84,7 +85,7 @@ export default function StopDrawer({ s, n, colour, details, readOnly, canMove, o
             <label>Kind
               <select value={s.category ?? ''} onChange={(e) => onSave({ category: e.target.value })}>
                 <option value="">—</option>
-                {CATEGORIES.map((c) => <option key={c} value={c}>{KIND_ICON[c]} {c}</option>)}
+                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
             <label className="tp-check"><input type="checkbox" checked={!!s.outdoor} onChange={(e) => onSave({ outdoor: e.target.checked })} /> Outdoors</label>
@@ -107,7 +108,7 @@ export default function StopDrawer({ s, n, colour, details, readOnly, canMove, o
             {details.reviews.map((r, i) => (
               <blockquote key={i}>
                 <p>{r.text}</p>
-                <footer><b>{'★'.repeat(Math.round(r.rating))}</b> {r.author}{r.when ? ` · ${r.when}` : ''}</footer>
+                <footer><b>{r.rating}/5</b> {r.author}{r.when ? ` · ${r.when}` : ''}</footer>
               </blockquote>
             ))}
           </section>

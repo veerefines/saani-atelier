@@ -10,6 +10,7 @@ import PlaceFinder, { type Pick } from './PlaceFinder';
 import { StopCard, LegBubble, dayColour, type LegView } from './StopCard';
 import StopDrawer from './StopDrawer';
 import JellyPanel from './JellyPanel';
+import TripIcon, { ISSUE_ICON, weatherIcon } from './TripIcon';
 
 const TripMap = dynamic(() => import('./TripMap'), { ssr: false, loading: () => <div className="tp-map" /> });
 
@@ -21,7 +22,6 @@ type World = { weather: Record<string, Weather>; legs: MapLeg[] };
 
 const MAX_REFS = 12;
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const ISSUE_ICON: Record<string, string> = { overlap: '⏱️', tight: '🏃', outside: '📅', busy: '🥵', duplicate: '🔁', budget: '💸', meal: '🍽️', rain: '☔', early: '⏰' };
 
 /** One trip: hero, day chips with weather, photo stop cards with how to get between them, a live map, sharing. */
 export default function TripBoard({ initial, readOnly }: { initial: TripData; readOnly: boolean }) {
@@ -100,7 +100,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
           <b>€{Math.round(spent)}{trip.budget ? <small> of €{Math.round(trip.budget)}</small> : null}</b>
           {trip.budget ? <span className="tp-bar" aria-hidden="true"><i style={{ width: `${budgetPct}%` }} className={spent > trip.budget ? 'over' : ''} /></span> : null}
         </div>
-        <a className="cn-btn ghost tp-ics" href={`/api/trips/${trip.id}/ics`}>📅 Add to calendar</a>
+        <a className="cn-btn ghost tp-ics" href={`/api/trips/${trip.id}/ics`}><TripIcon name="calendar" size={16} /> Add to calendar</a>
       </section>
 
       <div className="tp-chips" role="tablist" aria-label="Days">
@@ -111,7 +111,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
             <button key={d} role="tab" aria-selected={d === day} className={d === day ? 'on' : ''} style={{ '--day': dayColour(i) } as React.CSSProperties} onClick={() => { setDay(d); setOpen(null); }}>
               <span className="tp-chip-day">Day {i + 1}</span>
               <b>{dayLabel(d)}</b>
-              <small>{w ? `${w.icon} ${w.max}°/${w.min}°` : '—'} · {n} stop{n === 1 ? '' : 's'}</small>
+              <small>{w ? <><TripIcon name={weatherIcon(w)} size={13} /> {w.max}°/{w.min}°</> : '—'} · {n} stop{n === 1 ? '' : 's'}</small>
             </button>
           );
         })}
@@ -121,7 +121,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
         <ul className="tp-issues" aria-label="Things to check">
           {issues.map((i, k) => (
             <li key={k} className={i.kind}>
-              <span aria-hidden="true">{ISSUE_ICON[i.kind] ?? '⚠️'}</span> {i.kind === 'budget' ? '' : `${dayLabel(i.day)}: `}{i.message}
+              <TripIcon name={ISSUE_ICON[i.kind] ?? 'alert'} size={15} /> {i.kind === 'budget' ? '' : `${dayLabel(i.day)}: `}{i.message}
             </li>
           ))}
         </ul>
@@ -133,7 +133,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
         <div className="tp-plan">
           {weather && (
             <p className="tp-forecast">
-              {weather.icon} {weather.desc}, {weather.max}° · {weather.rainChance}% rain{weather.sunset ? ` · sunset ${weather.sunset}` : ''}
+              <TripIcon name={weatherIcon(weather)} size={16} /> {weather.desc}, {weather.max}° · {weather.rainChance}% rain{weather.sunset ? ` · sunset ${weather.sunset}` : ''}
             </p>
           )}
           {today.length === 0 ? (

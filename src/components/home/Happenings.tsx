@@ -287,7 +287,7 @@ function EventCard({ h, i, now, focus, onSave, saved }: { h: Happening; i: numbe
         <button type="button" onClick={() => onSave(saveText)} disabled={saved.has(saveText)}>
           {saved.has(saveText) ? 'Saved ✓' : 'Save'}
         </button>
-        {h.details?.lat !== undefined && <AddToTrip eventId={h.id} label="🗺️ Add to a trip" />}
+        {h.details?.lat !== undefined && <AddToTrip eventId={h.id} />}
       </div>
       {msg && <p className="hc-msg">{msg}</p>}
     </motion.article>
