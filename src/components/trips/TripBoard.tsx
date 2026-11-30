@@ -12,6 +12,7 @@ import StopDrawer from './StopDrawer';
 import JellyPanel from './JellyPanel';
 import TripIcon, { ISSUE_ICON, weatherIcon, type IconName } from './TripIcon';
 import TripBudget from './TripBudget';
+import { useJelly } from '@/components/jelly/bus';
 
 const TripMap = dynamic(() => import('./TripMap'), { ssr: false, loading: () => <div className="tp-map" /> });
 
@@ -89,6 +90,9 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
     run(() => api(`/api/trips/${trip.id}`, 'PATCH', { sharedWith: trip.sharedWith.includes(id) ? trip.sharedWith.filter((f) => f !== id) : [...trip.sharedWith, id] }));
 
   const closeDrawer = useCallback(() => setOpen(null), []);
+  // tapping the Jelly mascot on this page opens her trip planner
+  const toggleJelly = useCallback(() => setJelly((j) => !j), []);
+  useJelly('trip:jelly', toggleJelly);
   useEffect(() => {
     if (!jelly) return;
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setJelly(false);
@@ -223,10 +227,10 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
 
       {!readOnly && (
         <>
-          <button type="button" className="tp-jelly-fab" aria-expanded={jelly} aria-controls="tp-jelly-pop" onClick={() => setJelly((j) => !j)}>
-            <TripIcon name={jelly ? 'close' : 'sparkle'} size={20} /> {jelly ? 'Close' : 'Plan with Jelly'}
-          </button>
           <div id="tp-jelly-pop" className="tp-jelly-pop" role="dialog" aria-label="Plan with Jelly" hidden={!jelly}>
+            <button type="button" className="tp-jelly-close" onClick={() => setJelly(false)} aria-label="Close Jelly's planner">
+              <TripIcon name="close" size={18} />
+            </button>
             <JellyPanel tripId={trip.id} day={day} dayLabel={dayLabel} onApplied={reload} />
           </div>
         </>

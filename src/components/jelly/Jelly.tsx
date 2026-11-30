@@ -123,7 +123,9 @@ function checkIn(projects: Brief[], mood: JellyMood): Bubble {
 /** Jelly: her jellyfish friend who floats around My Corner, has moods, loves pats, and answers anything about her projects. */
 export default function Jelly() {
   const path = usePathname();
-  const projectId = path.match(/^\/home\/corner\/([^/?#]+)/)?.[1] ?? null;
+  // on a trip page a tap opens that trip's planner, not the chat
+  const onTrip = /^\/home\/corner\/trips\/[^/?#]+/.test(path);
+  const projectId = path.match(/^\/home\/corner\/(?!trips(?:[/?#]|$))([^/?#]+)/)?.[1] ?? null;
   // in Jelly's Corner she's floating around her room instead
   const atHome = path.startsWith('/home/jelly');
   const [mounted, setMounted] = useState(false);
@@ -450,6 +452,13 @@ export default function Jelly() {
   const here = projectId ? data?.projects.find((p) => p.id === projectId) : undefined;
 
   const toggle = () => {
+    if (onTrip && !open) {
+      setBubble(null);
+      sfx('whoosh');
+      feel('wink', 1600);
+      emit('trip:jelly', null);
+      return;
+    }
     setBubble(null);
     sfx('whoosh');
     setOpen((o) => !o);
@@ -857,7 +866,7 @@ export default function Jelly() {
         onClick={(e) => e.detail === 0 && toggle()}
         onContextMenu={(e) => e.preventDefault()}
         aria-expanded={open}
-        aria-label={open ? 'Close Jelly' : `Talk to Jelly (she’s feeling ${MOODS[mood].feeling})`}
+        aria-label={open ? 'Close Jelly' : onTrip ? 'Plan this trip with Jelly' : `Talk to Jelly (she’s feeling ${MOODS[mood].feeling})`}
       >
         <span className="jelly-hearts" aria-hidden="true">
           {hearts.map((h) => (

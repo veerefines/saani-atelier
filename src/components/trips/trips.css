@@ -100,8 +100,18 @@
 }
 .tp-results li > span {
   display: grid;
+  gap: 2px;
   min-width: 0;
 }
+.tp-results li > span small {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-results li:hover { border-color: var(--tp-accent, #b2305f); }
 .tp-friends {
   display: flex;
   flex-wrap: wrap;
@@ -237,6 +247,13 @@
   color: var(--cn-ink-soft);
 }
 
+.tp-cols {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: start;
+}
+@media (max-width: 800px) { .tp-cols { grid-template-columns: 1fr; } }
 .tp-timeline {
   list-style: none;
   margin: 0;
@@ -444,8 +461,11 @@
   background: #fff;
 }
 .tp-pin.photo img {
-  width: 100%;
-  height: 100%;
+  /* Leaflet's pane img rules would otherwise stretch the photo */
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  display: block;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -930,32 +950,11 @@
 .tp-bud-top span { display: grid; min-width: 0; }
 .tp-bud-top small { color: var(--cn-ink-faint); font-size: 0.78rem; }
 
-/* ---- Jelly floats: a launcher bottom-right, a panel above it ---- */
-.tp-jelly-fab {
-  position: fixed;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
-  z-index: 60;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 18px;
-  border: 0;
-  border-radius: 99px;
-  background: linear-gradient(135deg, #7b4bb8, #b2305f);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 10px 28px rgba(123, 75, 184, 0.35);
-  transition: transform 0.2s var(--tp-ease), box-shadow 0.2s;
-}
-.tp-jelly-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(123, 75, 184, 0.45); }
-.tp-jelly-fab:focus-visible { outline: 3px solid #b9a3ff; outline-offset: 3px; }
+/* ---- Jelly's planner floats above the Jelly mascot (tap her to open) ---- */
 .tp-jelly-pop {
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 150px);
   z-index: 60;
   width: min(440px, calc(100vw - 32px));
   max-height: min(70vh, 680px);
@@ -967,9 +966,30 @@
   transform-origin: bottom right;
 }
 .tp-jelly-pop[hidden] { display: none; }
+.tp-jelly-close {
+  position: sticky;
+  top: 10px;
+  float: right;
+  margin: 10px 10px -44px 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--cn-line);
+  border-radius: 50%;
+  background: var(--cn-paper);
+  color: var(--cn-ink);
+  cursor: pointer;
+}
+.tp-jelly-close:focus-visible { outline: 3px solid #b9a3ff; outline-offset: 2px; }
+@media (max-width: 1100px) { .tp-jelly-pop { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 126px); } }
+@media (max-width: 600px) {
+  .tp-jelly-pop { right: 8px; left: 8px; width: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 110px); max-height: 62vh; }
+}
 .tp-jelly-pop .tp-jelly { box-shadow: none; }
 @keyframes tp-pop-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
 @media (prefers-reduced-motion: reduce) {
   .tp-jelly-pop { animation: none; }
-  .tp-jelly-fab, .tp-tabs button { transition: none; }
+  .tp-tabs button { transition: none; }
 }

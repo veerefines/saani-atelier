@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/upload-client';
+import TripIcon from './TripIcon';
 
 export type Pick = { placeId: string } | { token: string };
 type Found = { name: string; address: string; source: 'google' | 'osm'; rating?: number; url?: string; token: string };
@@ -62,9 +63,11 @@ export default function PlaceFinder({ onPick, cta = 'Add' }: { onPick: (pick: Pi
         {res?.found.map((f) => (
           <li key={f.token}>
             <span>
-              <b>{f.name}</b> <em className="tp-tag">{f.source === 'google' ? 'Google' : 'OpenStreetMap'}</em>
-              {f.rating ? <em className="tp-tag">★ {f.rating}</em> : null}
-              <small>{f.address}</small>
+              <b>{f.name}</b>
+              <small>
+                {f.rating ? <span className="tp-stars"><TripIcon name="star" size={12} /> {f.rating}</span> : null}
+                {f.address}
+              </small>
             </span>
             <button className="cn-btn" disabled={busy !== null} onClick={() => choose(f.token, { token: f.token })}>
               {cta}

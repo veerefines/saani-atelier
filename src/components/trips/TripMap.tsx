@@ -43,7 +43,7 @@ function popupNode(s: Stop, d: Details | undefined, onOpen: () => void): HTMLEle
   const name = document.createElement('b');
   name.textContent = s.name;
   box.appendChild(name);
-  const line = [d?.rating ? `★ ${d.rating.toFixed(1)}` : '', s.time ?? '', s.minutes ? `${s.minutes} min` : ''].filter(Boolean).join(' · ');
+  const line = [d?.rating ? `${d.rating.toFixed(1)} stars` : '', s.time ?? '', s.minutes ? `${s.minutes} min` : ''].filter(Boolean).join(' · ');
   if (line) {
     const small = document.createElement('small');
     small.textContent = line;
@@ -73,11 +73,10 @@ export default function TripMap({ stops, legs, colour, details, selected, onSele
       const L = mod.default ?? mod;
       if (cancelled || !box.current || map.current) return L;
       const m = L.map(box.current, { scrollWheelZoom: false, zoomControl: false }).setView(MILANO, 12);
-      L.control.zoom({ position: 'bottomright' }).addTo(m);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
-        subdomains: 'abcd',
-        maxZoom: 20,
+      L.control.zoom({ position: 'topright' }).addTo(m);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19,
         referrerPolicy: 'strict-origin-when-cross-origin',
       }).addTo(m);
       m.on('click', () => m.scrollWheelZoom.enable());

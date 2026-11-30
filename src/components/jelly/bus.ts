@@ -23,6 +23,8 @@ type Events = {
   'jelly:check': null;
   /** her reminders changed (set in the brief), so Jelly re-reads them */
   'jelly:reminders': null;
+  /** tapped on a trip page: open that trip's planner instead of the chat */
+  'trip:jelly': null;
 };
 
 export function emit<K extends keyof Events>(name: K, detail: Events[K]) {
