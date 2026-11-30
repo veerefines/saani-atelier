@@ -10,7 +10,8 @@ import PlaceFinder, { type Pick } from './PlaceFinder';
 import { StopCard, LegBubble, dayColour, type LegView } from './StopCard';
 import StopDrawer from './StopDrawer';
 import JellyPanel from './JellyPanel';
-import TripIcon, { ISSUE_ICON, weatherIcon } from './TripIcon';
+import TripIcon, { ISSUE_ICON, weatherIcon, type IconName } from './TripIcon';
+import TripBudget from './TripBudget';
 
 const TripMap = dynamic(() => import('./TripMap'), { ssr: false, loading: () => <div className="tp-map" /> });
 
@@ -21,6 +22,7 @@ export type MapLeg = LegView & { from: string; to: string; path?: [number, numbe
 type World = { weather: Record<string, Weather>; legs: MapLeg[] };
 
 const MAX_REFS = 12;
+type Tab = 'plan' | 'budget' | 'friends';
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** One trip: hero, day chips with weather, photo stop cards with how to get between them, a live map, sharing. */
@@ -35,6 +37,8 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
   const [world, setWorld] = useState<World>({ weather: {}, legs: [] });
   const [details, setDetails] = useState<Record<string, Details>>({});
   const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('plan');
+  const [jelly, setJelly] = useState(false);
 
   const colour = dayColour(days.indexOf(day));
   const today = useMemo(() => sortDay(stops.filter((s) => s.day === day)), [stops, day]);
@@ -85,6 +89,14 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
     run(() => api(`/api/trips/${trip.id}`, 'PATCH', { sharedWith: trip.sharedWith.includes(id) ? trip.sharedWith.filter((f) => f !== id) : [...trip.sharedWith, id] }));
 
   const closeDrawer = useCallback(() => setOpen(null), []);
+  useEffect(() => {
+    if (!jelly) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setJelly(false);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [jelly]);
+  const legCost = world.legs.reduce((n, l) => n + l.cost, 0);
+  const tabs: [Tab, string, IconName][] = [['plan', 'Plan', 'route'], ['budget', 'Budget', 'wallet'], ['friends', readOnly ? 'Suggestions' : 'Friends', 'share']];
   const budgetPct = trip.budget ? Math.min(100, Math.round((spent / trip.budget) * 100)) : 0;
   const u = opened ? untimed.findIndex((x) => x.id === opened.id) : -1;
 
@@ -103,6 +115,16 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
         <a className="cn-btn ghost tp-ics" href={`/api/trips/${trip.id}/ics`}><TripIcon name="calendar" size={16} /> Add to calendar</a>
       </section>
 
+      <nav className="tp-tabs" aria-label="Trip sections">
+        {tabs.map(([k, label, icon]) => (
+          <button key={k} type="button" aria-current={tab === k ? 'page' : undefined} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            <TripIcon name={icon} size={16} /> {label}
+            {k === 'friends' && suggestions.length > 0 && <small className="tp-count">{suggestions.length}</small>}
+          </button>
+        ))}
+      </nav>
+
+      {tab === 'plan' && <>
       <div className="tp-chips" role="tablist" aria-label="Days">
         {days.map((d, i) => {
           const w = world.weather[d];
@@ -126,8 +148,6 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
           ))}
         </ul>
       )}
-
-      {!readOnly && <JellyPanel tripId={trip.id} day={day} dayLabel={dayLabel} onApplied={reload} />}
 
       <div className="tp-cols">
         <div className="tp-plan">
@@ -160,8 +180,11 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
           <TripMap stops={today} legs={legs} colour={colour} details={details} selected={open} onSelect={setOpen} />
         </div>
       </div>
+      </>}
 
-      {(suggestions.length > 0 || readOnly) && (
+      {tab === 'budget' && <TripBudget trip={trip} stops={stops} days={days} legCost={legCost} dayLabel={dayLabel} />}
+
+      {tab === 'friends' && (
         <section className="tp-sug">
           <h3 className="tp-h">{readOnly ? 'Your suggestions' : 'Suggested by friends'}</h3>
           {suggestions.length === 0 && <p className="tp-note">None yet.</p>}
@@ -180,7 +203,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
         </section>
       )}
 
-      {!readOnly && (
+      {tab === 'friends' && !readOnly && (
         <section className="tp-share">
           <h3 className="tp-h">Share with friends</h3>
           <p className="tp-note">They can see this trip and suggest places. They can’t change your plan.</p>
@@ -196,6 +219,17 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
             Delete trip
           </button>
         </section>
+      )}
+
+      {!readOnly && (
+        <>
+          <button type="button" className="tp-jelly-fab" aria-expanded={jelly} aria-controls="tp-jelly-pop" onClick={() => setJelly((j) => !j)}>
+            <TripIcon name={jelly ? 'close' : 'sparkle'} size={20} /> {jelly ? 'Close' : 'Plan with Jelly'}
+          </button>
+          <div id="tp-jelly-pop" className="tp-jelly-pop" role="dialog" aria-label="Plan with Jelly" hidden={!jelly}>
+            <JellyPanel tripId={trip.id} day={day} dayLabel={dayLabel} onApplied={reload} />
+          </div>
+        </>
       )}
 
       {opened && (
