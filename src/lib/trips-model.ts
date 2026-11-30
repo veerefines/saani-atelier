@@ -1,4 +1,4 @@
-import { distanceKm } from '@/content/milano';
+import { chooseLeg } from './trip-legs';
 
 /**
  * Trip planner types and rules, safe to import in the browser (no database here).
@@ -7,6 +7,9 @@ import { distanceKm } from '@/content/milano';
  */
 
 export type StopSource = 'guide' | 'event' | 'google' | 'osm';
+export const CATEGORIES = ['food', 'coffee', 'sight', 'museum', 'park', 'shop', 'night', 'other'] as const;
+export type Category = (typeof CATEGORIES)[number];
+export const isCategory = (c: unknown): c is Category => typeof c === 'string' && (CATEGORIES as readonly string[]).includes(c);
 
 export type Trip = {
   id: string;
@@ -47,6 +50,12 @@ export type Stop = {
   /** euro */
   cost: number;
   order: number;
+  /** what kind of stop; meals are checked from this */
+  category?: Category;
+  /** outside, so rain matters */
+  outdoor?: boolean;
+  /** a one-line local tip (Jelly's, or hers) */
+  tip?: string;
 };
 
 /** A stop a friend suggested; Saani accepts it into a day or drops it. */
@@ -85,16 +94,21 @@ const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
 export const sortDay = (stops: Stop[]) =>
   [...stops].sort((a, b) => (a.time && b.time ? minutesOf(a.time) - minutesOf(b.time) : a.time ? -1 : b.time ? 1 : a.order - b.order));
 
-export type Issue = { day: string; kind: 'overlap' | 'tight' | 'outside' | 'busy' | 'duplicate' | 'budget'; message: string };
+export type Issue = { day: string; kind: 'overlap' | 'tight' | 'outside' | 'busy' | 'duplicate' | 'budget' | 'meal' | 'rain' | 'early'; message: string };
+/** Enough of a day's forecast for the checks. */
+export type RainByDay = Record<string, { rain: boolean } | undefined>;
 
 const OVERLOADED = 6;
-/** Rough city speeds: walking 4.8 km/h along streets (+30%), otherwise tram or metro about 18 km/h door to door. */
-const travelMinutes = (km: number) => Math.round(km < 1.5 ? ((km * 1.3) / 4.8) * 60 : (km / 18) * 60 + 8);
+const EARLIEST = 7 * 60;
+const LUNCH = [12 * 60, 14 * 60 + 30] as const;
+/** A full day (this many stops) with no food stop anywhere gets a nudge. */
+const MEAL_DAY = 4;
+const isMeal = (s: Stop) => s.category === 'food';
 
 export const stopsCost = (stops: Stop[]) => stops.reduce((n, s) => n + s.cost, 0);
 
 /** Plain checks on a plan, no guessing: things that overlap, can't be reached in time, or fall off the trip. */
-export function checkPlan(trip: Trip, stops: Stop[]): Issue[] {
+export function checkPlan(trip: Trip, stops: Stop[], weather: RainByDay = {}): Issue[] {
   const issues: Issue[] = [];
   const days = new Set(dayList(trip.startDate, trip.endDate));
   const seen = new Set<string>();
@@ -103,13 +117,19 @@ export function checkPlan(trip: Trip, stops: Stop[]): Issue[] {
     if (!days.has(day)) issues.push({ day, kind: 'outside', message: `${today.length} stop${today.length > 1 ? 's' : ''} fall outside the trip dates.` });
     if (today.length > OVERLOADED) issues.push({ day, kind: 'busy', message: `${today.length} stops in one day is a lot. Maybe move a few.` });
     const timed = today.filter((s) => s.time);
+    const first = timed[0];
+    if (first && minutesOf(first.time!) < EARLIEST) issues.push({ day, kind: 'early', message: `${first.name} at ${first.time} is a very early start.` });
+    if (today.length >= MEAL_DAY && !today.some(isMeal)) issues.push({ day, kind: 'meal', message: `${today.length} stops and no meal. Add somewhere to eat.` });
+    else if (timed.length >= 3 && minutesOf(timed[0].time!) < LUNCH[0] && minutesOf(timed[timed.length - 1].time!) > LUNCH[1] && !timed.some((s) => isMeal(s) && minutesOf(s.time!) >= LUNCH[0] - 30 && minutesOf(s.time!) <= LUNCH[1])) issues.push({ day, kind: 'meal', message: 'No lunch between 12:00 and 14:30.' });
+    const wet = weather[day]?.rain ? today.filter((s) => s.outdoor) : [];
+    if (wet.length) issues.push({ day, kind: 'rain', message: `Rain is likely. ${wet.map((s) => s.name).join(', ')} ${wet.length > 1 ? 'are' : 'is'} outdoors.` });
     for (let i = 1; i < timed.length; i++) {
       const a = timed[i - 1];
       const b = timed[i];
       const gap = minutesOf(b.time!) - (minutesOf(a.time!) + (a.minutes ?? 60));
       if (gap < 0) issues.push({ day, kind: 'overlap', message: `${a.name} and ${b.name} overlap.` });
       else {
-        const need = travelMinutes(distanceKm(a, b));
+        const need = chooseLeg(a, b, { rainy: weather[day]?.rain }).minutes;
         if (gap < need) issues.push({ day, kind: 'tight', message: `${a.name} to ${b.name} takes about ${need} min, but you leave ${gap}.` });
       }
     }

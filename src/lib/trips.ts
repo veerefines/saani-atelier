@@ -2,7 +2,7 @@ import * as db from './db';
 import { places } from '@/content/milano';
 import { happeningById } from '@/content/happenings';
 import type { Session } from './session';
-import { inArea, isDay, isTime, MAX_DAYS, type Stop, type StopSource, type Suggestion, type Trip } from './trips-model';
+import { inArea, isCategory, isDay, isTime, MAX_DAYS, type Stop, type StopSource, type Suggestion, type Trip } from './trips-model';
 import type { Hit } from './place-search';
 import { verifyHit } from './place-search';
 
@@ -112,9 +112,10 @@ export async function resolvePlace(s: Session, raw: Record<string, unknown>): Pr
   return 'Choose a place from the guide or from a search.';
 }
 
-/** The day, time, length, note and cost of a stop, checked. */
-export function cleanSlot(raw: Record<string, unknown>, trip: Trip, partial = false): string | Partial<Pick<Stop, 'day' | 'time' | 'minutes' | 'note' | 'cost'>> {
-  const out: Partial<Pick<Stop, 'day' | 'time' | 'minutes' | 'note' | 'cost'>> = {};
+type SlotField = 'day' | 'time' | 'minutes' | 'note' | 'cost' | 'category' | 'outdoor' | 'tip';
+/** The day, time, length, note, cost and kind of a stop, checked. */
+export function cleanSlot(raw: Record<string, unknown>, trip: Trip, partial = false): string | Partial<Pick<Stop, SlotField>> {
+  const out: Partial<Pick<Stop, SlotField>> = {};
   if (!partial || 'day' in raw) {
     if (!isDay(raw.day) || raw.day < trip.startDate || raw.day > trip.endDate) return 'Pick a day inside the trip.';
     out.day = raw.day;
@@ -131,6 +132,13 @@ export function cleanSlot(raw: Record<string, unknown>, trip: Trip, partial = fa
     else return 'How long: between 5 minutes and 12 hours.';
   }
   if (!partial || 'note' in raw) out.note = text(raw.note, 500);
+  if ('category' in raw) {
+    if (raw.category === '' || raw.category == null) out.category = undefined;
+    else if (isCategory(raw.category)) out.category = raw.category;
+    else return 'That isn’t a kind of stop.';
+  }
+  if ('outdoor' in raw) out.outdoor = raw.outdoor === true ? true : undefined;
+  if ('tip' in raw) out.tip = text(raw.tip, 200) || undefined;
   if (!partial || 'cost' in raw) {
     const c = money(raw.cost);
     if (c === null) return 'The cost isn’t a valid amount.';
@@ -146,7 +154,7 @@ export async function addStop(tripId: string, place: Place, slot: Pick<Stop, 'da
   return db.put<Stop>(S, { id: db.newId('ts_'), createdAt: at, updatedAt: at, tripId, ...place, ...slot, order: same.reduce((m, s) => Math.max(m, s.order), -1) + 1 });
 }
 
-export async function updateStop(id: string, patch: Partial<Pick<Stop, 'day' | 'time' | 'minutes' | 'note' | 'cost'>>) {
+export async function updateStop(id: string, patch: Partial<Pick<Stop, SlotField>>) {
   const stop = await db.update<Stop>(S, id, (s) => ({ ...s, ...patch, updatedAt: now() }));
   if (stop) await touch(stop.tripId);
   return stop;

@@ -63,7 +63,7 @@ export RESEND_API_KEY=test-resend-key RESEND_BASE_URL=http://localhost:4615 REPO
 # a fake Google Places + OpenStreetMap search for the trip planner
 node tests/fake-places.js 4616 "$TEST_TMP" &
 FAKEPLACES=$!
-export GOOGLE_MAPS_API_KEY=test-places-key GOOGLE_PLACES_BASE_URL=http://localhost:4616 NOMINATIM_BASE_URL=http://localhost:4616/osm WIKI_BASE_URL=http://localhost:4616/wiki
+export GOOGLE_MAPS_API_KEY=test-places-key GOOGLE_PLACES_BASE_URL=http://localhost:4616 NOMINATIM_BASE_URL=http://localhost:4616/osm WIKI_BASE_URL=http://localhost:4616/wiki OPEN_METEO_BASE_URL=http://localhost:4616 OSRM_BASE_URL=http://localhost:4616
 
 # the push library must trust that certificate; nothing else here talks to anything private
 NODE_TLS_REJECT_UNAUTHORIZED=0 node node_modules/next/dist/bin/next start -p "$PORT" > "$TEST_TMP/server.log" 2>&1 &

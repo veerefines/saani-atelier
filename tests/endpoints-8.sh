@@ -68,6 +68,16 @@ check "reorder needs every stop of the day" 400 -b "$SA" -X POST "${J[@]}" -d '{
 check "read the trip" 200 -b "$SA" $B/api/trips/$TR
 S2=$(jget .stops[1].id)
 check "reorder a day" 200 -b "$SA" -X POST "${J[@]}" -d "{\"day\":\"2026-12-05\",\"ids\":[\"$S2\",\"$S1\"]}" $B/api/trips/$TR/stops/reorder
+
+echo "--- weather and legs"
+check "mark a stop outdoors, as a park" 200 -b "$SA" -X PATCH "${J[@]}" -d '{"category":"park","outdoor":true,"tip":"Go before the crowds."}' $B/api/trips/$TR/stops/$S1
+expect "kept the kind" '"category":"park"'
+check "an unknown kind is refused" 400 -b "$SA" -X PATCH "${J[@]}" -d '{"category":"spaceport"}' $B/api/trips/$TR/stops/$S1
+check "weather and legs" 200 -b "$SA" $B/api/trips/$TR/world
+expect "with the forecast" '"2026-12-05":{"max":14'
+expect "rain flagged" '"rain":true'
+expect "a leg between the two timed stops, in time order" '"from":"'"$S1"'","to":"'"$S2"'"'
+expect "with a street path" '"path":\[\['
 check "calendar file" 200 -b "$SA" $B/api/trips/$TR/ics
 expect "has events" 'BEGIN:VEVENT'
 expect "with the address" 'Via Finta 1'
@@ -85,6 +95,7 @@ check "signed out can't fetch photos" 401 "$B/api/trips/photo?k=gp_gp-fake-cafe&
 
 echo "--- sharing with friends"
 check "unshared friend can't open it" 404 -b "$EF" $B/api/trips/$TR
+check "unshared friend can't read weather and legs" 404 -b "$EF" $B/api/trips/$TR/world
 check "unshared friend can't read details" 404 -b "$EF" "$B/api/trips/$TR/details?refs=$S1"
 check "unshared friend can't fetch its photos" 404 -b "$EF" "$B/api/trips/photo?k=gp_gp-fake-cafe&i=0"
 check "share with a friend" 200 -b "$SA" -X PATCH "${J[@]}" -d '{"sharedWith":["envfriend","not-a-friend"]}' $B/api/trips/$TR

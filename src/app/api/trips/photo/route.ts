@@ -19,7 +19,9 @@ export async function GET(req: Request) {
   if (!isPlaceKey(key) || !Number.isInteger(i) || i < 0 || i > MAX_INDEX) return fail('No such photo.', 404);
   if (s.role !== 'saanika') {
     const visible = new Set((await listTrips()).filter((t) => canSee(t, s)).map((t) => t.id));
-    const places = [...(await listAllStops()), ...(await db.list<Suggestion>('tripSuggestions'))].filter((p) => visible.has(p.tripId));
+    // same rule as the details route: a friend sees stops, and only the suggestions they wrote
+    const mine = (await db.list<Suggestion>('tripSuggestions')).filter((g) => g.authorId === s.id);
+    const places = [...(await listAllStops()), ...mine].filter((p) => visible.has(p.tripId));
     if (!places.some((p) => placeKey(p) === key)) return fail('No such photo.', 404);
   }
   const target = await photoUrl(key, i);

@@ -41,6 +41,14 @@ http
         });
       return send(res, 404, {});
     }
+    if (url.pathname === '/v1/forecast') {
+      const t = '2026-12-05'; // the first day of the test trip
+      return send(res, 200, { daily: { time: [t], temperature_2m_max: [14.4], temperature_2m_min: [6.2], precipitation_probability_max: [80], weather_code: [63], sunset: [`${t}T16:45`] } });
+    }
+    if (url.pathname.startsWith('/routed-foot/') || url.pathname.startsWith('/routed-car/')) {
+      const [a, b] = decodeURIComponent(url.pathname.split('/').pop() || '').split(';').map((p) => p.split(',').map(Number));
+      return send(res, 200, { code: 'Ok', routes: [{ duration: 600, distance: 900, geometry: { coordinates: [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b] } }] });
+    }
     if (url.pathname === '/wiki/w/api.php') return send(res, 200, { query: { geosearch: [], pages: {} } });
     if (url.pathname === '/osm/search') {
       const q = (url.searchParams.get('q') || '').toLowerCase();
