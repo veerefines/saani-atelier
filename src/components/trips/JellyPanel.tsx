@@ -149,7 +149,7 @@ export default function JellyPanel({ tripId, day, stops, dayLabel, onApplied }: 
                     <li key={i} className={`${c.op}${skip.includes(i) ? ' off' : ''}`}>
                       <label>
                         <input type="checkbox" checked={!skip.includes(i)} onChange={() => toggle(p.id, i)} aria-label={`Keep: ${OP[c.op]} ${name}`} />
-                        <span className="tp-prop-thumb">{img ? <img src={img} alt="" loading="lazy" width={64} height={64} /> : <span aria-hidden="true"><TripIcon name={icon} size={24} /></span>}</span>
+                        <span className="tp-prop-thumb">{img ? <img src={img} alt="" loading="lazy" width={64} height={64} onError={(e) => { e.currentTarget.hidden = true; }} /> : <span aria-hidden="true"><TripIcon name={icon} size={24} /></span>}</span>
                         <span className="tp-prop-body">
                           <b><em className={`tp-op ${c.op}`}>{OP[c.op]}</em> {name}</b>
                           {when && <small>{when}</small>}

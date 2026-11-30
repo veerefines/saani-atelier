@@ -22,6 +22,7 @@ function pinNode(n: number, colour: string, img: string): HTMLElement {
     const i = document.createElement('img');
     i.src = img;
     i.alt = '';
+    i.onerror = () => { i.remove(); el.className = 'tp-pin'; }; // photo gone: fall back to the numbered pin
     el.appendChild(i);
   }
   const b = document.createElement('b');

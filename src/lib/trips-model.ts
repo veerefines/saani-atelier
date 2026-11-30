@@ -134,7 +134,7 @@ export function checkPlan(trip: Trip, stops: Stop[], weather: RainByDay = {}): I
       if (gap < 0) issues.push({ day, kind: 'overlap', message: `${a.name} and ${b.name} overlap.` });
       else {
         const need = chooseLeg(a, b, { rainy: weather[day]?.rain }).minutes;
-        if (gap < need) issues.push({ day, kind: 'tight', message: `${a.name} to ${b.name} takes about ${need} min, but you leave ${gap}.` });
+        if (gap < need) issues.push({ day, kind: 'tight', message: `${a.name} to ${b.name} takes about ${need} min, ${gap ? `but you leave only ${gap} min` : 'with no time left between them'}.` });
       }
     }
   }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { Details } from '@/lib/place-details';
 import type { Stop } from '@/lib/trips-model';
 import TripIcon, { kindIcon } from './TripIcon';
@@ -13,13 +14,15 @@ const price = (n?: number) => (n ? '€'.repeat(n) : '');
 
 /** One stop on the day: photo, number, rating, time. Opens the drawer. */
 export function StopCard({ s, n, colour, details, selected, warn, onOpen }: { s: Stop; n: number; colour: string; details?: Details; selected: boolean; warn?: string; onOpen: () => void }) {
-  const img = photoSrc(details);
+  const [failed, setFailed] = useState(''); // the photo url that would not load
+  const src = photoSrc(details);
+  const img = src === failed ? '' : src;
   const meta = [s.time, s.minutes ? `${s.minutes} min` : '', s.cost ? `€${s.cost}` : ''].filter(Boolean).join(' · ');
   return (
     <li>
       <button type="button" className={`tp-card2${selected ? ' on' : ''}`} style={{ '--day': colour } as React.CSSProperties} onClick={onOpen} aria-label={`${n}. ${s.name}, open details`}>
         <span className="tp-thumb">
-          {img ? <img src={img} alt="" loading="lazy" width={96} height={96} /> : <span className="tp-thumb-icon"><TripIcon name={kindIcon(s.category)} size={28} /></span>}
+          {img ? <img src={img} alt="" loading="lazy" width={96} height={96} onError={() => setFailed(img)} /> : <span className="tp-thumb-icon"><TripIcon name={kindIcon(s.category)} size={28} /></span>}
           <span className="tp-badge" aria-hidden="true">{n}</span>
         </span>
         <span className="tp-card2-body">

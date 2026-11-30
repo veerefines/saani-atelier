@@ -15,6 +15,7 @@ import TripIcon, { ISSUE_ICON, weatherIcon, type IconName } from './TripIcon';
 import TripBudget from './TripBudget';
 import { useJelly } from '@/components/jelly/bus';
 
+const ISSUE_PREVIEW = 3;
 const TripMap = dynamic(() => import('./TripMap'), { ssr: false, loading: () => <div className="tp-map" /> });
 
 type Friend = { id: string; name: string };
@@ -41,10 +42,13 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
   const [open, setOpen] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('plan');
   const [jelly, setJelly] = useState(false);
+  const [allIssues, setAllIssues] = useState(false);
 
   const colour = dayColour(days.indexOf(day));
   const today = useMemo(() => sortDay(stops.filter((s) => s.day === day)), [stops, day]);
-  const issues = useMemo(() => checkPlan(trip, stops, world.weather), [trip, stops, world.weather]);
+  // the open day's problems first, so the short list is about what she is looking at
+  const issues = useMemo(() => checkPlan(trip, stops, world.weather).sort((a, b) => Number(a.day !== day) - Number(b.day !== day)), [trip, stops, world.weather, day]);
+  const shownIssues = allIssues ? issues : issues.slice(0, ISSUE_PREVIEW);
   const legs = useMemo(() => world.legs.filter((l) => today.some((s) => s.id === l.from)), [world.legs, today]);
   const spent = stopsCost(stops);
   const opened = today.find((s) => s.id === open) ?? null;
@@ -146,11 +150,18 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
 
       {issues.length > 0 && (
         <ul className="tp-issues" aria-label="Things to check">
-          {issues.map((i, k) => (
+          {shownIssues.map((i, k) => (
             <li key={k} className={i.kind}>
               <TripIcon name={ISSUE_ICON[i.kind] ?? 'alert'} size={15} /> {i.kind === 'budget' ? '' : `${dayLabel(i.day)}: `}{i.message}
             </li>
           ))}
+          {issues.length > ISSUE_PREVIEW && (
+            <li className="tp-issues-more">
+              <button type="button" aria-expanded={allIssues} onClick={() => setAllIssues((v) => !v)}>
+                {allIssues ? 'Show fewer' : `Show ${issues.length - ISSUE_PREVIEW} more`}
+              </button>
+            </li>
+          )}
         </ul>
       )}
 

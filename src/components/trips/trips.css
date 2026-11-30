@@ -187,6 +187,19 @@
     justify-self: start;
   }
 }
+@media (max-width: 480px) {
+  /* dates get the full first row so they never break mid-range */
+  .tp-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px 16px;
+  }
+  .tp-hero > .tp-stat:first-child {
+    grid-column: 1 / -1;
+  }
+  .tp-stat > b {
+    font-size: 1.05rem;
+  }
+}
 
 .tp-chips {
   display: flex;
@@ -233,6 +246,16 @@
 .tp-issues li {
   display: flex;
   gap: 8px;
+}
+.tp-issues-more button {
+  border: 0;
+  background: none;
+  padding: 4px 0 0 23px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--cn-ink);
+  text-decoration: underline;
+  cursor: pointer;
 }
 .tp-forecast {
   margin: 0 0 10px;
@@ -1020,3 +1043,10 @@
 .tp-diff li.move { background: #e6eefb; color: #2f6fb0; }
 .tp-diff li.remove { background: #fde8e4; color: #c23a22; text-decoration: line-through; }
 .tp-diff .tp-note { margin: 4px 0 0; }
+
+/* phones: tabs share the row, before/after stacks (kept last so it beats the base rules above) */
+@media (max-width: 480px) {
+  .tp-tabs { width: 100%; }
+  .tp-tabs button { flex: 1; justify-content: center; padding: 8px 6px; }
+  .tp-diff { grid-template-columns: 1fr; }
+}
