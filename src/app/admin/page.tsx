@@ -5,7 +5,7 @@ import { getInvites } from '@/lib/invites';
 import { friendEmails } from '@/lib/google';
 import { getSession } from '@/lib/auth';
 import { getBingo, listJar, listLetters, listPosts } from '@/lib/data';
-import { getChecklist, getContent, getJourneyText, getPresence, listJourneyExtras, listKeepsakeMedia, listOccasions, listPages, listSlotMedia, listStamps } from '@/lib/extras';
+import { getChecklist, getContent, friendsSeen, getJourneyText, getPresence, listJourneyExtras, listKeepsakeMedia, listOccasions, listPages, listSlotMedia, listStamps } from '@/lib/extras';
 import { keepsakeFiles } from '@/content/keepsakes';
 import { journeySlots } from '@/lib/journey-slots';
 import { journeyTextFields } from '@/lib/journey-text';
@@ -37,6 +37,7 @@ export default async function AdminPage() {
     listJourneyExtras(),
     getJourneyText(),
   ]);
+  const seen = await friendsSeen(invites.map((i) => i.id));
   const now = Date.now();
   const fromPeople = (a: { authorId: string }) => a.authorId !== 'seed';
   return (
@@ -47,7 +48,7 @@ export default async function AdminPage() {
         journeyChapters={chapters.map((c) => ({ id: c.id, title: c.title }))}
         extras={extras}
         words={journeyTextFields().map((f) => ({ ...f, original: f.value, value: edits[f.key] ?? f.value }))}
-        friends={invites.map((i) => ({ id: i.id, name: i.name, role: i.role, admin: Boolean(i.admin), managed: Boolean(i.managed), link: `${origin}/hello/${i.code}`, email: emails[i.id] ?? '' }))}
+        friends={invites.map((i) => ({ id: i.id, name: i.name, role: i.role, admin: Boolean(i.admin), managed: Boolean(i.managed), link: `${origin}/hello/${i.code}`, email: emails[i.id] ?? '', lastSeen: seen[i.id] ?? null }))}
         occasions={occasions}
         pages={pages}
         slots={journeySlots().map((x) => ({ ...x, mediaId: slotMedia.find((m) => m.slot === x.slot)?.mediaId ?? null }))}

@@ -1,11 +1,12 @@
 'use client';
 
+import { ago } from '@/lib/ago';
 import { useMemo, useState } from 'react';
 import type { JourneyExtra, Occasion, Page, RevealNote } from '@/lib/extras';
 import { api, mediaUrl, uploadFile } from '@/lib/upload-client';
 import { sfx } from '@/lib/sound';
 
-type Friend = { id: string; name: string; role: string; admin: boolean; managed: boolean; link: string; email?: string };
+type Friend = { id: string; name: string; role: string; admin: boolean; managed: boolean; link: string; email?: string; lastSeen?: string | null };
 type ChapterRef = { id: string; title: string };
 type Word = { key: string; group: string; label: string; value: string; original: string; long?: boolean };
 type Slot = { slot: string; kind: 'photo' | 'video' | 'music'; label: string; chapter: string; mediaId: string | null };
@@ -32,15 +33,6 @@ const SECTIONS: [Section, string][] = [
   ['note', '✉️ Reveal note'],
 ];
 
-const ago = (iso: string | null) => {
-  if (!iso) return 'not yet';
-  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (m < 2) return 'just now';
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 36) return `${h} h ago`;
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-};
 const fmtDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** The big buttons at the top: what Vee most often comes here to do. */
@@ -179,6 +171,7 @@ function Friends({ initial, me }: { initial: Friend[]; me: string }) {
                 {f.role === 'saanika' ? 'Saanika' : 'friend'}
                 {f.admin ? ' · admin' : ''}
                 {f.managed ? ' · added here' : ''}{f.id === me ? ' · you' : ''}
+                {f.role !== 'saanika' ? ` · last seen ${ago(f.lastSeen ?? null, 'never')}` : ''}
               </small>
             </span>
             {f.role !== 'saanika' && <EmailBox f={f} onSaved={(email) => setList((l) => l.map((x) => (x.id === f.id ? { ...x, email } : x)))} />}

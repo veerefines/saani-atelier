@@ -194,6 +194,12 @@ check "they suggest a tip" 201 -b "$NF" -X POST "${J[@]}" -d '{"text":"PURGE-TIP
 check "they dedicate a song" 201 -b "$NF" -X POST "${J[@]}" -d '{"url":"https://youtu.be/7maJOI3QMu0","note":"PURGE-SONG"}' $B/api/songs
 check "they nudge" 201 -b "$NF" -X POST "${J[@]}" -d '{"emoji":"🤗","text":"PURGE-NUDGE"}' $B/api/nudges
 check "they set a time zone" 200 -b "$NF" -X POST "${J[@]}" -d '{"tz":"Asia/Kolkata"}' $B/api/zone
+check "she sees when friends were last on" 200 -b "$SA" $B/api/friends/seen
+expect "the friend who just visited is listed" '"name":"Purge"'
+expect "with a last-seen time" 'lastSeen":"20'
+check "a friend can't see last-seen 403" 403 -b "$NF" $B/api/friends/seen
+check "signed out can't see last-seen 401" 401 $B/api/friends/seen
+grep -q "seen-$PT" "$ROOT/.data/state.json" && { pass=$((pass+1)); echo "PASS heartbeat stored for the friend"; } || { failn=$((failn+1)); echo "FAIL heartbeat stored for the friend"; }
 check "their files exist" 200 -b "$SA" -o /dev/null $B/api/media/$M1
 check "admin can't remove Saanika" 400 -b "$FR" -X DELETE $B/api/admin/friends/saanika
 check "admin can't remove themselves" 400 -b "$FR" -X DELETE $B/api/admin/friends/priya
@@ -218,7 +224,7 @@ check "she no longer has them to call" 200 -b "$SA" -X POST "${J[@]}" -d '{"tz":
 expect "not in call list" "Purge Test" absent
 check "removed from admin list" 200 -b "$FR" $B/api/admin/friends
 expect "not listed" "Purge Test" absent
-for f in jar dares wishes posts letters songs nudges media; do
+for f in jar dares wishes posts letters songs nudges media state; do
   if grep -q "$PT" "$ROOT/.data/$f.json" 2>/dev/null; then failn=$((failn+1)); echo "FAIL nothing of theirs left in $f"; else pass=$((pass+1)); echo "PASS nothing of theirs left in $f"; fi
 done
 

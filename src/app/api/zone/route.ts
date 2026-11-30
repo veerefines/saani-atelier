@@ -1,4 +1,5 @@
 import { people, setZone, validZone } from '@/lib/zones';
+import { touchFriendSeen } from '@/lib/extras';
 import { requireSession, isResponse, json, fail } from '@/lib/api';
 
 /**
@@ -12,6 +13,7 @@ export async function POST(req: Request) {
   const { tz } = await req.json().catch(() => ({}));
   if (!validZone(tz)) return fail('Unknown time zone.');
   await setZone(s.id, tz);
+  if (s.role !== 'saanika') await touchFriendSeen(s.id).catch(() => {});
   const all = await people();
   const others = all.filter((p) => p.id !== s.id && (s.role === 'saanika' || p.role === 'saanika'));
   return json({

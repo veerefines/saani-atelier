@@ -1,5 +1,6 @@
 'use client';
 
+import { ago } from '@/lib/ago';
 import { useEffect, useMemo, useState } from 'react';
 import { useNow } from './Clock';
 import { usePeople, type Other } from './usePeople';
@@ -168,6 +169,17 @@ export default function CallPlanner() {
       return !o;
     });
 
+  // Saanika only: when each friend was last on the atelier (the server refuses everyone else)
+  const iAmSaanika = Boolean(people?.everyone.find((p) => p.me)?.saanika);
+  const [lastSeen, setLastSeen] = useState<{ name: string; lastSeen: string | null }[]>([]);
+  useEffect(() => {
+    if (!open || !iAmSaanika) return;
+    fetch('/api/friends/seen')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setLastSeen(d.friends))
+      .catch(() => {});
+  }, [open, iAmSaanika]);
+
   if (!now || !me || !others) return null;
   return (
     <div className={`today-call${open ? ' open' : ''}`}>
@@ -196,6 +208,11 @@ export default function CallPlanner() {
             <Row key={g.tz} p={plans[i]} g={g} />
           ))}
           {!groups.length && <small>Nobody to call yet.</small>}
+          {lastSeen.length > 0 && (
+            <p className="call-key">
+              last seen · {lastSeen.map((f) => `${f.name} ${ago(f.lastSeen, 'never')}`).join(' · ')}
+            </p>
+          )}
           {groups.length > 0 && (
             <p className="call-key">
               <i aria-hidden="true" /> you’re both awake (8 AM–11 PM) · times on the line are yours

@@ -311,6 +311,20 @@ export async function touchPresence() {
 }
 export const getPresence = () => db.get<Presence>('state', 'presence');
 
+/** When each friend was last on the atelier (one small record per friend, written at most every 10 minutes). */
+export type FriendSeen = { id: string; createdAt: string; lastSeen: string };
+const seenKey = (friendId: string) => `seen-${friendId}`;
+export async function touchFriendSeen(friendId: string) {
+  const cur = await db.get<FriendSeen>('state', seenKey(friendId));
+  if (cur && Date.now() - new Date(cur.lastSeen).getTime() < 10 * 60_000) return;
+  await db.put<FriendSeen>('state', { id: seenKey(friendId), createdAt: cur?.createdAt ?? now(), lastSeen: now() });
+}
+/** friend id -> ISO time of their last visit (friends who never came are missing). */
+export async function friendsSeen(friendIds: string[]): Promise<Record<string, string>> {
+  const rows = await Promise.all(friendIds.map((id) => db.get<FriendSeen>('state', seenKey(id))));
+  return Object.fromEntries(friendIds.flatMap((id, i) => (rows[i] ? [[id, rows[i]!.lastSeen]] : [])));
+}
+
 export type DailyState = { id: 'daily'; createdAt: string; lastRun: string };
 export const getDaily = () => db.get<DailyState>('state', 'daily');
 export const setDaily = (lastRun: string) => db.put<DailyState>('state', { id: 'daily', createdAt: now(), lastRun });

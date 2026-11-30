@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
+import { touchFriendSeen } from '@/lib/extras';
 import '@/components/journey/journey.css';
 import '@/components/home/home.css';
 import '@/components/wall/wall.css';
@@ -13,6 +14,7 @@ export default async function WallLayout({ children }: { children: React.ReactNo
   const session = await getSession();
   if (!session) redirect('/');
   if (session.role === 'saanika') redirect('/home');
+  await touchFriendSeen(session.id).catch(() => {});
   return (
     <div className="h-root">
       {children}

@@ -52,6 +52,7 @@ export async function purgeFriend(id: string): Promise<number> {
   const subs = await db.list<{ id: string; createdAt: string; ownerId?: string }>('push').catch(() => []);
   for (const s of subs.filter((x) => x.ownerId === id)) await db.remove('push', s.id);
   await db.remove('zones', id).catch(() => {});
+  await db.remove('state', `seen-${id}`).catch(() => {});
 
   return n + files.size;
 }
