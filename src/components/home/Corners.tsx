@@ -10,6 +10,7 @@ export default function Corners({ counts: c }: { counts: CornerCounts }) {
   const art = (id: string) => `/corner/home/items/${id}.webp`;
   const corners: { href: string; art: string; title: string; sub: string; tint: string; p?: number }[] = [
     { href: '/home/corner', art: art('quill'), title: 'My Corner', sub: 'your projects & ideas', tint: '#f3e3d3' },
+    { href: '/home/corner/trips', art: '/corner/home/items/trips.svg', title: 'Trips', sub: 'plan days out in Milano', tint: '#d3e9f6' },
     { href: '/home/jelly', art: '/corner/jelly/joyful.webp', title: 'Jelly’s Corner', sub: `🫧 ${c.pearls} pearls · friends Lv ${c.jellyLevel}`, tint: '#ece3fb' },
     { href: '/home/calendar', art: '/corner/home/items/calendar.svg', title: 'Calendario', sub: 'events, festivals & meetups', tint: '#fde3ea' },
     { href: '/home/meetups', art: '/corner/home/items/meetups.svg', title: 'Meetups', sub: 'video calls with your people', tint: '#d3e9f6' },

@@ -8,7 +8,7 @@ const MAX_AGE = 60 * 60 * 24 * 45;
 /** admin comes from the person's current invite (see getSession), never from the token */
 export type Session = { id: string; name: string; role: Role; admin?: boolean };
 
-function secret() {
+export function secret() {
   const s =
     process.env.SESSION_SECRET ||
     (process.env.NODE_ENV !== 'production' ? 'dev-only-secret-change-me-before-sharing-123' : '');

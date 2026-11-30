@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 
 // pages worth having ready before the signal drops
-const PREWARM_PAGES = ['/home', '/home/milano', '/home/calendar', '/home/money'];
+const PREWARM_PAGES = ['/home', '/home/milano', '/home/calendar', '/home/money', '/home/corner/trips'];
 
 /** The service worker keeps pages and photos for offline use, and shows notifications (and the icon's badge). */
 export default function RegisterSW() {

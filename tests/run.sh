@@ -32,6 +32,7 @@ cleanup() {
   [ -n "${FAKEG:-}" ] && kill "$FAKEG" 2>/dev/null
   [ -n "${FAKEWA:-}" ] && kill "$FAKEWA" 2>/dev/null
   [ -n "${FAKEMAIL:-}" ] && kill "$FAKEMAIL" 2>/dev/null
+  [ -n "${FAKEPLACES:-}" ] && kill "$FAKEPLACES" 2>/dev/null
   rm -rf .data
   [ -d "$TEST_TMP/data-backup" ] && cp -R "$TEST_TMP/data-backup" .data
   rm -rf "$TEST_TMP"
@@ -59,6 +60,11 @@ node tests/fake-mail.js 4615 "$TEST_TMP" &
 FAKEMAIL=$!
 export RESEND_API_KEY=test-resend-key RESEND_BASE_URL=http://localhost:4615 REPORT_EMAILS=seed@example.com
 
+# a fake Google Places + OpenStreetMap search for the trip planner
+node tests/fake-places.js 4616 "$TEST_TMP" &
+FAKEPLACES=$!
+export GOOGLE_MAPS_API_KEY=test-places-key GOOGLE_PLACES_BASE_URL=http://localhost:4616 NOMINATIM_BASE_URL=http://localhost:4616/osm
+
 # the push library must trust that certificate; nothing else here talks to anything private
 NODE_TLS_REJECT_UNAUTHORIZED=0 node node_modules/next/dist/bin/next start -p "$PORT" > "$TEST_TMP/server.log" 2>&1 &
 SERVER=$!
@@ -84,6 +90,7 @@ run "endpoints, part 4" bash tests/endpoints-4.sh
 run "endpoints, part 5" bash tests/endpoints-5.sh
 run "endpoints, part 6" bash tests/endpoints-6.sh
 run "endpoints, part 7" bash tests/endpoints-7.sh
+run "trip planner (fake Google Places + OSM)" bash tests/endpoints-8.sh
 run "monthly Soldi sheet (fake Resend)" bash tests/report.sh
 run "Jelly's emails (fake Resend)" bash tests/jelly-mail.sh
 run "web push" node tests/push.js "$TEST_TMP"

@@ -9,6 +9,7 @@ import type { Wish } from '@/lib/data';
 import { api } from '@/lib/upload-client';
 import { categories, distanceKm, distanceLabel, isNewFind, mapsAround, mapsLink, places, type Category, type Place } from '@/content/milano';
 import Happenings from './Happenings';
+import AddToTrip from '@/components/trips/AddToTrip';
 import { useHere } from './useHere';
 import { dayInfo, timeIn, useNow } from './Clock';
 
@@ -142,6 +143,7 @@ function PlaceCard({
         <button className="pc-btn" data-quiet onClick={() => (sfx('sparkle'), onSave())} disabled={saved}>
           {saved ? 'On your list ✓' : 'Save to my list'}
         </button>
+        <AddToTrip placeId={place.id} />
         {onAgain && (
           <button className="pc-btn pc-again" data-quiet onClick={onAgain}>
             Another one

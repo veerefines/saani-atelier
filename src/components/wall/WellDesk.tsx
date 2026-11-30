@@ -283,6 +283,7 @@ export default function WellDesk({
         <div className="corners-grid">
           {[
             { href: '/journey', icon: '✨', title: 'Her story', sub: 'the journey so far', tint: '#fde3ea' },
+            { href: '/wall/trips', icon: '🗺️', title: 'Her trips', sub: 'plans she’s sharing with you', tint: '#d3e9f6' },
             { href: '/wall/songs', icon: '🎶', title: 'Dedicate a song', sub: counts.songs ? `${counts.songs} from you` : 'for her playlist', tint: '#e6dcf7' },
             { href: '/wall/scrapbooks', icon: '📒', title: 'Scrapbook pages', sub: counts.pages ? `${counts.pages} to add to` : 'made together', tint: '#ffe0c4' },
             { href: '/wall/her', icon: '🛂', title: 'Her Milano life', sub: `${counts.stamps} stamps · ${counts.herShared} shared`, tint: '#d3e9f6' },

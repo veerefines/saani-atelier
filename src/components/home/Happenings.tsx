@@ -1,5 +1,6 @@
 'use client';
 
+import AddToTrip from '@/components/trips/AddToTrip';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -286,6 +287,7 @@ function EventCard({ h, i, now, focus, onSave, saved }: { h: Happening; i: numbe
         <button type="button" onClick={() => onSave(saveText)} disabled={saved.has(saveText)}>
           {saved.has(saveText) ? 'Saved ✓' : 'Save'}
         </button>
+        {h.details?.lat !== undefined && <AddToTrip eventId={h.id} label="🗺️ Add to a trip" />}
       </div>
       {msg && <p className="hc-msg">{msg}</p>}
     </motion.article>

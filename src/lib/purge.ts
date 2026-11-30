@@ -1,3 +1,4 @@
+import { forgetFriendInTrips } from './trips';
 import * as db from './db';
 import { deleteMedia, type Media } from './data';
 
@@ -53,6 +54,7 @@ export async function purgeFriend(id: string): Promise<number> {
   for (const s of subs.filter((x) => x.ownerId === id)) await db.remove('push', s.id);
   await db.remove('zones', id).catch(() => {});
   await db.remove('state', `seen-${id}`).catch(() => {});
+  await forgetFriendInTrips(id).catch(() => {});
 
   return n + files.size;
 }
