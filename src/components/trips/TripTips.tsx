@@ -17,7 +17,7 @@ const BOOK_AHEAD = /cenacolo|last supper|scala|brera|pinacoteca/i;
 /** Tips and packing worked out from the plan itself: weather, kinds of places, how she gets around. */
 export function tripTips({ stops, weather, legs, dayLabel }: Props): { tips: Tip[]; pack: string[] } {
   const tips: Tip[] = [];
-  const pack = new Set<string>(['Phone charger and a power bank', 'Plug adapter (Italy uses type C, F and L)']);
+  const pack = new Set<string>(['Phone charger and a power bank']);
   const forecasts = Object.entries(weather);
   const wet = forecasts.filter(([, w]) => w.rain).map(([d]) => dayLabel(d));
   if (wet.length) {
@@ -27,7 +27,7 @@ export function tripTips({ stops, weather, legs, dayLabel }: Props): { tips: Tip
   if (forecasts.some(([, w]) => w.min < COLD_C)) pack.add('Warm layers and a scarf for the evenings');
   if (forecasts.some(([, w]) => w.max > HOT_C)) pack.add('Sunscreen and a refillable water bottle');
   if (stops.some((s) => s.outdoor) || legs.some((l) => l.mode === 'walk')) pack.add('Comfortable walking shoes');
-  if (stops.some((s) => CHURCH.test(s.name))) {
+  if (stops.some((s) => (s.category === 'sight' || s.category === 'museum') && CHURCH.test(s.name))) {
     tips.push({ icon: 'sight', text: 'Churches ask for covered shoulders and knees.' });
     pack.add('A light scarf to cover shoulders');
   }
@@ -39,7 +39,6 @@ export function tripTips({ stops, weather, legs, dayLabel }: Props): { tips: Tip
     tips.push({ icon: 'transit', text: 'Metro and trams take a contactless card at the gate. A day pass pays off after four rides.' });
   }
   if (stops.some((s) => s.category === 'night')) tips.push({ icon: 'taxi', text: 'For late nights, book a taxi in the app. Street taxis are rare after midnight.' });
-  if (stops.some((s) => s.category === 'food')) tips.push({ icon: 'food', text: 'Dinner starts late, around 8pm. Book popular places a day or two ahead.' });
   return { tips, pack: [...pack] };
 }
 

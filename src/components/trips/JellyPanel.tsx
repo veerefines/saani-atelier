@@ -19,16 +19,17 @@ const diffDays = (p: Proposal, stops: Stop[], skip: number[]) =>
   p.days.map((d) => {
     const now = sortDay(stops.filter((s) => s.day === d));
     const kept = p.changes.filter((_, i) => !skip.includes(i));
-    const gone = new Set(kept.filter((c) => c.op === 'remove' || (c.op === 'move' && c.day && c.day !== d)).map((c) => c.stopId));
+    const dropped = new Set(kept.filter((c) => c.op === 'remove').map((c) => c.stopId));
     const moved = new Map(kept.filter((c) => c.op === 'move').map((c) => [c.stopId, c]));
-    const stay: Row[] = now.filter((s) => !gone.has(s.id)).filter((s) => (moved.get(s.id)?.day ?? d) === d)
+    const leaves = (id: string) => dropped.has(id) || (moved.get(id)?.day ?? d) !== d;
+    const stay: Row[] = now.filter((s) => !leaves(s.id))
       .map((s) => ({ key: s.id, name: s.name, time: moved.get(s.id)?.time ?? s.time, mark: moved.has(s.id) ? 'move' : '' }));
     const inbound: Row[] = kept.filter((c) => c.op === 'move' && c.day === d && !now.some((s) => s.id === c.stopId))
-      .map((c, i) => ({ key: `in${i}`, name: c.stopName ?? '', time: c.time, mark: 'move' }));
+      .map((c, i) => ({ key: `in${i}`, name: c.stopName || stops.find((s) => s.id === c.stopId)?.name || '', time: c.time, mark: 'move' }));
     const added: Row[] = kept.filter((c) => c.op === 'add' && (c.day ?? p.days[0]) === d)
       .map((c, i) => ({ key: `add${i}`, name: c.place?.name ?? '', time: c.time, mark: 'add' }));
     const after = [...stay, ...inbound, ...added].sort((a, b) => (a.time ?? '99') < (b.time ?? '99') ? -1 : 1);
-    const before: Row[] = now.map((s) => ({ key: s.id, name: s.name, time: s.time, mark: gone.has(s.id) ? 'remove' : '' }));
+    const before: Row[] = now.map((s) => ({ key: s.id, name: s.name, time: s.time, mark: dropped.has(s.id) ? 'remove' : leaves(s.id) ? 'move' : '' }));
     return { d, before, after };
   });
 
