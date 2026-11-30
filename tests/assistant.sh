@@ -335,7 +335,9 @@ expect "My Corner counts too" '"project-1":"'
 PEARLS=$(jget .home.pearls)
 same "she has pearls to spend" "$( [ "$PEARLS" -ge 20 ] && echo yes )" yes
 check "buy a plant" 200 -b "$SA" -X POST "${J[@]}" -d '{"id":"palm"}' $B/api/jelly/shop
-same "it costs 25 pearls (and unlocks a 10-pearl achievement)" "$(jget .home.pearls)" "$((PEARLS - 25 + 10))"
+# what it earns back (the first-purchase achievement, plus any of today's quests it finishes) depends on the day
+same "it costs 25 pearls, plus what it earned" "$(jget .home.pearls)" "$((PEARLS - 25 + $(jget '.gains.reduce((n,g)=>n+g.pearls,0)')))"
+same "first purchase is worth 10 pearls" "$(jget '.gains.find(g=>g.id==="shop-1")?.pearls')" 10
 expect "it's hers" '"palm":1'
 expect "first purchase" '"shop-1":"'
 check "rewards can't be bought" 400 -b "$SA" -X POST "${J[@]}" -d '{"id":"shell-bed"}' $B/api/jelly/shop
