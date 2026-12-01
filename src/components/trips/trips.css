@@ -237,7 +237,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--day);
+  color: color-mix(in srgb, var(--day) 60%, var(--cn-ink));
 }
 .tp-chips small {
   color: var(--cn-ink-soft);
@@ -1049,4 +1049,33 @@
   .tp-tabs { width: 100%; }
   .tp-tabs button { flex: 1; justify-content: center; padding: 8px 6px; }
   .tp-diff { grid-template-columns: 1fr; }
+}
+
+/* Polish: stop cards without a photo get a small category tile, not an empty 96px block. */
+.tp-thumb.no-photo {
+  width: 56px;
+  height: 56px;
+  align-self: center;
+  border-radius: 16px;
+  overflow: visible;
+  color: color-mix(in srgb, var(--day) 60%, var(--cn-ink));
+}
+.tp-thumb.no-photo .tp-badge {
+  top: -6px;
+  left: -6px;
+}
+.tp-card2:has(.tp-thumb.no-photo) {
+  padding: 14px 16px 14px 18px;
+  align-items: center;
+}
+/* Day colours are bright; text in them is mixed toward ink so it stays readable (≥4.5:1) on cream. */
+.tp-card2-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: color-mix(in srgb, var(--day) 55%, var(--cn-ink));
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 800px) {
+  .tp-map { height: clamp(220px, 34vh, 300px); }
 }

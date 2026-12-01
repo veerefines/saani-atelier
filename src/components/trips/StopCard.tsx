@@ -21,7 +21,7 @@ export function StopCard({ s, n, colour, details, selected, warn, onOpen }: { s:
   return (
     <li>
       <button type="button" className={`tp-card2${selected ? ' on' : ''}`} style={{ '--day': colour } as React.CSSProperties} onClick={onOpen} aria-label={`${n}. ${s.name}, open details`}>
-        <span className="tp-thumb">
+        <span className={`tp-thumb${img ? '' : ' no-photo'}`}>
           {img ? <img src={img} alt="" loading="lazy" width={96} height={96} onError={() => setFailed(img)} /> : <span className="tp-thumb-icon"><TripIcon name={kindIcon(s.category)} size={28} /></span>}
           <span className="tp-badge" aria-hidden="true">{n}</span>
         </span>
@@ -33,7 +33,7 @@ export function StopCard({ s, n, colour, details, selected, warn, onOpen }: { s:
             {s.category && <span className="tp-chip"><TripIcon name={kindIcon(s.category)} size={13} /> {s.category}</span>}
             {s.outdoor && <span className="tp-chip">outdoors</span>}
           </span>
-          {meta && <small className="tp-card2-meta">{meta}</small>}
+          {meta && <small className="tp-card2-meta">{s.time && <TripIcon name="clock" size={13} />}{meta}</small>}
           {(s.tip || details?.summary) && <small className="tp-card2-tip">{s.tip || details?.summary}</small>}
           {warn && <small className="tp-card2-warn"><TripIcon name="alert" size={14} /> {warn}</small>}
         </span>

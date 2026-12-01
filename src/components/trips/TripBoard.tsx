@@ -47,7 +47,17 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
   const colour = dayColour(days.indexOf(day));
   const today = useMemo(() => sortDay(stops.filter((s) => s.day === day)), [stops, day]);
   // the open day's problems first, so the short list is about what she is looking at
-  const issues = useMemo(() => checkPlan(trip, stops, world.weather).sort((a, b) => Number(a.day !== day) - Number(b.day !== day)), [trip, stops, world.weather, day]);
+  // The same warning on several days reads as one line ("Sat 5 Dec, Sun 6 Dec: No lunch…"), current day first.
+  const issues = useMemo(() => {
+    const groups = new Map<string, { kind: string; message: string; days: string[] }>();
+    checkPlan(trip, stops, world.weather).forEach((i) => {
+      const key = `${i.kind}|${i.message}`;
+      const g = groups.get(key) ?? { kind: i.kind, message: i.message, days: [] };
+      if (i.day && !g.days.includes(i.day)) g.days = [...g.days, i.day];
+      groups.set(key, g);
+    });
+    return [...groups.values()].sort((a, b) => Number(!a.days.includes(day)) - Number(!b.days.includes(day)));
+  }, [trip, stops, world.weather, day]);
   const shownIssues = allIssues ? issues : issues.slice(0, ISSUE_PREVIEW);
   const legs = useMemo(() => world.legs.filter((l) => today.some((s) => s.id === l.from)), [world.legs, today]);
   const spent = stopsCost(stops);
@@ -152,7 +162,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
         <ul className="tp-issues" aria-label="Things to check">
           {shownIssues.map((i, k) => (
             <li key={k} className={i.kind}>
-              <TripIcon name={ISSUE_ICON[i.kind] ?? 'alert'} size={15} /> {i.kind === 'budget' ? '' : `${dayLabel(i.day)}: `}{i.message}
+              <TripIcon name={ISSUE_ICON[i.kind] ?? 'alert'} size={15} /> {i.kind === 'budget' || !i.days.length ? '' : `${i.days.map(dayLabel).join(', ')}: `}{i.message}
             </li>
           ))}
           {issues.length > ISSUE_PREVIEW && (

@@ -68,6 +68,7 @@ export default function TripMap({ stops, legs, colour, details, selected, onSele
   const ready = useRef<Promise<typeof import('leaflet')> | null>(null);
   const select = useRef(onSelect);
   select.current = onSelect;
+  const fit = useRef<() => void>(() => {});
 
   useEffect(() => {
     let cancelled = false;
@@ -121,11 +122,32 @@ export default function TripMap({ stops, legs, colour, details, selected, onSele
         markers.current.set(s.id, mk);
       });
       const pts = stops.map((s) => [s.lat, s.lng] as [number, number]);
-      if (pts.length === 1) m.setView(pts[0], 15);
-      else if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
-      else m.setView(MILANO, 12);
+      fit.current = () => {
+        m.invalidateSize();
+        if (pts.length === 1) m.setView(pts[0], 15);
+        else if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
+        else m.setView(MILANO, 12);
+      };
+      fit.current();
     });
   }, [stops, legs, colour, details]);
+
+  // The box changes size after first paint (fonts, the column layout, rotating an iPad): re-frame the day's stops.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let w = 0;
+    let h = 0;
+    const ro = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect;
+      if (Math.abs(width - w) < 8 && Math.abs(height - h) < 8) return;
+      w = width;
+      h = height;
+      fit.current();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!selected) return;
