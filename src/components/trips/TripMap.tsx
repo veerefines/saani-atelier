@@ -77,11 +77,13 @@ export default function TripMap({ stops, legs, colour, details, selected, onSele
       if (cancelled || !box.current || map.current) return L;
       const m = L.map(box.current, { scrollWheelZoom: false, zoomControl: false }).setView(MILANO, 12);
       L.control.zoom({ position: 'topright' }).addTo(m);
+      // keyless OSM tiles; trips.css washes them toward the paper so the day colours lead
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         maxZoom: 19,
         referrerPolicy: 'strict-origin-when-cross-origin',
       }).addTo(m);
+      m.attributionControl.setPrefix(false);
       m.on('click', () => m.scrollWheelZoom.enable());
       m.on('mouseout', () => m.scrollWheelZoom.disable());
       layer.current = L.layerGroup().addTo(m);
@@ -108,7 +110,8 @@ export default function TripMap({ stops, legs, colour, details, selected, onSele
         const b = byId.get(l.to);
         if (!a || !b) return;
         const pts = l.path?.length ? l.path : [[a.lat, a.lng], [b.lat, b.lng]] as [number, number][];
-        L.polyline(pts, { color: '#fff', weight: 7, opacity: 0.9 }).addTo(g);
+        L.polyline(pts, { color: colour, weight: 16, opacity: 0.14, interactive: false }).addTo(g); // soft glow under the path
+        L.polyline(pts, { color: '#fff', weight: 7, opacity: 0.95, interactive: false }).addTo(g);
         L.polyline(pts, { color: colour, weight: 4, opacity: 0.9, dashArray: l.mode === 'walk' ? undefined : '6 9', className: 'tp-route' }).addTo(g);
       });
       stops.forEach((s, i) => {
@@ -116,7 +119,7 @@ export default function TripMap({ stops, legs, colour, details, selected, onSele
         const size = img ? 44 : 30;
         const icon = L.divIcon({ className: 'tp-pin-wrap', html: pinNode(i + 1, colour, img), iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
         const mk = L.marker([s.lat, s.lng], { icon, title: s.name, riseOnHover: true })
-          .bindPopup(popupNode(s, details[s.id], () => select.current(s.id)), { closeButton: false, offset: [0, -size / 2] })
+          .bindPopup(popupNode(s, details[s.id], () => select.current(s.id)), { closeButton: false, offset: [0, -size / 2], className: 'tp-popup' })
           .on('click', () => select.current(s.id))
           .addTo(g);
         markers.current.set(s.id, mk);
