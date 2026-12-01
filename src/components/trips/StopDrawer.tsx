@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Details } from '@/lib/place-details';
 import { CATEGORIES, type Stop } from '@/lib/trips-model';
-import { photoSrc } from './StopCard';
+import StopGallery from './StopGallery';
 import TripIcon, { kindIcon } from './TripIcon';
 
 const https = (u?: string) => (u && /^https:\/\//.test(u) ? u : undefined);
@@ -23,7 +23,6 @@ export default function StopDrawer({ s, n, colour, details, readOnly, canMove, o
   const [cost, setCost] = useState(s.cost ? String(s.cost) : '');
   const [tip, setTip] = useState(s.tip ?? '');
   const box = useRef<HTMLElement>(null);
-  const photos = details?.photos ?? [];
   const site = https(details?.website);
 
   useEffect(() => {
@@ -37,18 +36,7 @@ export default function StopDrawer({ s, n, colour, details, readOnly, canMove, o
     <div className="tp-sheet-back" onClick={onClose}>
       <aside ref={box} tabIndex={-1} className="tp-sheet" role="dialog" aria-modal="true" aria-label={s.name} style={{ '--day': colour } as React.CSSProperties} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="tp-sheet-x" aria-label="Close" onClick={onClose}><TripIcon name="close" /></button>
-        {photos.length > 0 ? (
-          <div className="tp-gallery">
-            {photos.map((p, i) => (
-              <figure key={i}>
-                <img src={photoSrc(details, i)} alt={i === 0 ? s.name : ''} loading={i ? 'lazy' : 'eager'} />
-                <figcaption>{https(p.creditUrl) ? <a href={p.creditUrl} target="_blank" rel="noopener noreferrer">© {p.credit}</a> : `© ${p.credit}`}</figcaption>
-              </figure>
-            ))}
-          </div>
-        ) : (
-          <div className="tp-gallery-empty"><TripIcon name={kindIcon(s.category)} size={48} /></div>
-        )}
+        <StopGallery details={details} name={s.name} fallback={<div className="tp-gallery-empty"><TripIcon name={kindIcon(s.category)} size={48} /></div>} />
 
         <header className="tp-sheet-head">
           <span className="tp-badge big" aria-hidden="true">{n}</span>

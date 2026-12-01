@@ -68,6 +68,10 @@ check "reorder needs every stop of the day" 400 -b "$SA" -X POST "${J[@]}" -d '{
 check "read the trip" 200 -b "$SA" $B/api/trips/$TR
 S2=$(jget .stops[1].id)
 check "reorder a day" 200 -b "$SA" -X POST "${J[@]}" -d "{\"day\":\"2026-12-05\",\"ids\":[\"$S2\",\"$S1\"]}" $B/api/trips/$TR/stops/reorder
+check "a repeated stop is refused" 400 -b "$SA" -X POST "${J[@]}" -d "{\"day\":\"2026-12-05\",\"ids\":[\"$S2\",\"$S2\"]}" $B/api/trips/$TR/stops/reorder
+check "read the reordered trip" 200 -b "$SA" $B/api/trips/$TR
+expect "the dragged stop takes the first time slot" '"id":"'"$S2"'"[^}]*"time":"10:00"'
+expect "the other stop moves to the next slot" '"id":"'"$S1"'"[^}]*"time":"10:30"'
 
 echo "--- weather and legs"
 check "mark a stop outdoors, as a park" 200 -b "$SA" -X PATCH "${J[@]}" -d '{"category":"park","outdoor":true,"tip":"Go before the crowds."}' $B/api/trips/$TR/stops/$S1
@@ -76,7 +80,7 @@ check "an unknown kind is refused" 400 -b "$SA" -X PATCH "${J[@]}" -d '{"categor
 check "weather and legs" 200 -b "$SA" $B/api/trips/$TR/world
 expect "with the forecast" '"2026-12-05":{"max":14'
 expect "rain flagged" '"rain":true'
-expect "a leg between the two timed stops, in time order" '"from":"'"$S1"'","to":"'"$S2"'"'
+expect "a leg between the two timed stops, in the order she set" '"from":"'"$S2"'","to":"'"$S1"'"'
 expect "with a street path" '"path":\[\['
 check "calendar file" 200 -b "$SA" $B/api/trips/$TR/ics
 expect "has events" 'BEGIN:VEVENT'

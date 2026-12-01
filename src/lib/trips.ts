@@ -2,7 +2,7 @@ import * as db from './db';
 import { places } from '@/content/milano';
 import { happeningById } from '@/content/happenings';
 import type { Session } from './session';
-import { inArea, isCategory, isDay, isTime, MAX_DAYS, type Stop, type StopSource, type Suggestion, type Trip } from './trips-model';
+import { inArea, isCategory, isDay, isTime, MAX_DAYS, sortDay, type Stop, type StopSource, type Suggestion, type Trip } from './trips-model';
 import type { Hit } from './place-search';
 import { verifyHit } from './place-search';
 
@@ -173,11 +173,19 @@ export async function deleteStop(id: string) {
 }
 
 /** New order for one day: ids in the order she arranged them. */
+/**
+ * Save the order she dragged one day into. The day's times stay where they were on the list, so a
+ * stop dragged to the top takes the first time slot and the others move down a slot.
+ */
 export async function reorderDay(tripId: string, day: string, ids: string[]) {
-  const mine = (await listStops(tripId)).filter((s) => s.day === day);
+  const mine = sortDay((await listStops(tripId)).filter((s) => s.day === day));
   const known = new Set(mine.map((s) => s.id));
-  if (ids.length !== known.size || ids.some((id) => !known.has(id))) return false;
-  for (const [order, id] of ids.entries()) await db.update<Stop>(S, id, (s) => ({ ...s, order }));
+  if (new Set(ids).size !== ids.length || ids.length !== known.size || ids.some((id) => !known.has(id))) return false;
+  const slots = mine.map((s) => s.time);
+  for (const [order, id] of ids.entries()) {
+    const time = slots[order];
+    await db.update<Stop>(S, id, (s) => (s.order === order && s.time === time ? s : { ...s, order, time, updatedAt: now() }));
+  }
   await touch(tripId);
   return true;
 }

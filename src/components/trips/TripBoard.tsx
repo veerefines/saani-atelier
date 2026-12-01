@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/upload-client';
@@ -87,16 +87,48 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
     }
   };
 
-  const untimed = today.filter((x) => !x.time);
+  // stops swap places, the day's times stay put: the server hands each slot's time to whoever lands in it
+  const reorder = (ids: string[]) => run(() => api(`/api/trips/${trip.id}/stops/reorder`, 'POST', { day, ids }));
   const move = (s: Stop, dir: -1 | 1) => {
-    const order = [...untimed];
-    const i = order.findIndex((x) => x.id === s.id);
+    const ids = today.map((x) => x.id);
+    const i = ids.indexOf(s.id);
     const j = i + dir;
-    if (i < 0 || j < 0 || j >= order.length) return;
-    [order[i], order[j]] = [order[j], order[i]];
-    const ids = [...today.filter((x) => x.time), ...order].map((x) => x.id);
-    return run(() => api(`/api/trips/${trip.id}/stops/reorder`, 'POST', { day, ids }));
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    return reorder(ids);
   };
+
+  // drag a stop by its grip; the list reorders live and saves on release
+  const list = useRef<HTMLOListElement>(null);
+  const [drag, setDrag] = useState<{ id: string; ids: string[]; y: number; grab: number; saving: boolean } | null>(null);
+  const shown = drag ? drag.ids.map((id) => today.find((x) => x.id === id)).filter((x): x is Stop => !!x) : today;
+  const grab = (e: React.PointerEvent<HTMLElement>, id: string) => {
+    if (e.button !== 0 || drag) return;
+    const li = e.currentTarget.closest('li');
+    if (!li) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ id, ids: today.map((x) => x.id), y: e.clientY, grab: e.clientY - li.getBoundingClientRect().top, saving: false });
+  };
+  const slide = (e: React.PointerEvent<HTMLElement>) => {
+    if (!drag || drag.saving || !list.current) return;
+    const others = [...list.current.querySelectorAll<HTMLElement>('[data-stop]')].filter((el) => el.dataset.stop !== drag.id);
+    const at = others.filter((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 < e.clientY; }).length;
+    const rest = drag.ids.filter((id) => id !== drag.id);
+    setDrag({ ...drag, ids: [...rest.slice(0, at), drag.id, ...rest.slice(at)], y: e.clientY });
+  };
+  const drop = () => {
+    if (!drag || drag.saving) return;
+    if (drag.ids.every((id, i) => id === today[i]?.id)) return setDrag(null);
+    setDrag({ ...drag, saving: true });
+    reorder(drag.ids).finally(() => setDrag(null)); // keep the new order on screen until the saved one arrives
+  };
+  useLayoutEffect(() => {
+    const el = drag && list.current?.querySelector<HTMLElement>(`[data-stop="${drag.id}"]`);
+    if (!drag || !el || !list.current) return;
+    // follow the finger: offset from where the card sits in the list now
+    el.style.transform = drag.saving ? '' : `translateY(${drag.y - drag.grab - list.current.getBoundingClientRect().top - el.offsetTop}px)`;
+    return () => { el.style.transform = ''; };
+  }, [drag]);
 
   const addPlace = (pick: Pick) =>
     readOnly ? api(`/api/trips/${trip.id}/suggestions`, 'POST', { ...pick, note }).then(() => (setNote(''), reload())) : api(`/api/trips/${trip.id}/stops`, 'POST', { ...pick, day }).then(reload);
@@ -117,7 +149,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
   const legCost = world.legs.reduce((n, l) => n + l.cost, 0);
   const tabs: [Tab, string, IconName][] = [['plan', 'Plan', 'route'], ['budget', 'Budget', 'wallet'], ['friends', readOnly ? 'Suggestions' : 'Friends', 'share']];
   const budgetPct = trip.budget ? Math.min(100, Math.round((spent / trip.budget) * 100)) : 0;
-  const u = opened ? untimed.findIndex((x) => x.id === opened.id) : -1;
+  const u = opened ? today.indexOf(opened) : -1;
 
   return (
     <div className="tp-board">
@@ -185,13 +217,20 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
           {today.length === 0 ? (
             <p className="tp-empty">Nothing planned for {dayLabel(day)} yet. Search below to add a place.</p>
           ) : (
-            <ol className="tp-timeline">
-              {today.map((s, i) => {
-                const leg = legs.find((l) => l.from === s.id);
+            <ol ref={list} className={`tp-timeline${drag ? ' dragging' : ''}`}>
+              {shown.map((s, i) => {
+                const leg = !drag && legs.find((l) => l.from === s.id);
+                const grip = !readOnly && today.length > 1 && (
+                  <button type="button" className="tp-grip" aria-label={`Move ${s.name}: drag, or use the arrow keys`}
+                    onPointerDown={(e) => grab(e, s.id)} onPointerMove={slide} onPointerUp={drop} onPointerCancel={() => setDrag(null)}
+                    onKeyDown={(e) => { const dir = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (dir) { e.preventDefault(); move(s, dir); } }}>
+                    <TripIcon name="grip" size={20} />
+                  </button>
+                );
                 return (
                   <Fragment key={s.id}>
-                    <StopCard s={s} n={i + 1} colour={colour} details={details[s.id]} selected={open === s.id} onOpen={() => setOpen(s.id)} />
-                    {leg && i < today.length - 1 && <LegBubble leg={leg} />}
+                    <StopCard s={s} n={i + 1} colour={colour} details={details[s.id]} selected={open === s.id} lifted={drag?.id === s.id} grip={grip || undefined} onOpen={() => setOpen(s.id)} />
+                    {leg && i < shown.length - 1 && <LegBubble leg={leg} />}
                   </Fragment>
                 );
               })}
@@ -267,7 +306,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
           colour={colour}
           details={details[opened.id]}
           readOnly={readOnly}
-          canMove={u >= 0 ? { up: u > 0, down: u < untimed.length - 1 } : undefined}
+          canMove={{ up: u > 0, down: u < today.length - 1 }}
           onMove={(dir) => move(opened, dir)}
           onClose={closeDrawer}
           onSave={(p) => run(() => api(`/api/trips/${trip.id}/stops/${opened.id}`, 'PATCH', p))}
