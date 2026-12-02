@@ -16,6 +16,12 @@ import TripBudget from './TripBudget';
 import { useJelly } from '@/components/jelly/bus';
 
 const ISSUE_PREVIEW = 3;
+const first = (name: string) => name.split(' ')[0];
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+/** A steady colour per friend, so the same person always wears the same avatar. */
+const hue = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const HOLD_MS = 320; // press this long on a card to pick it up
+const HOLD_SLOP = 8; // px the finger may wander before it counts as a scroll
 const TripMap = dynamic(() => import('./TripMap'), { ssr: false, loading: () => <div className="tp-map" /> });
 
 type Friend = { id: string; name: string };
@@ -98,18 +104,39 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
     return reorder(ids);
   };
 
-  // drag a stop by its grip; the list reorders live and saves on release
+  // press and hold a card to lift it, then drag it up or down; the list reorders live and saves on release
   const list = useRef<HTMLOListElement>(null);
   const [drag, setDrag] = useState<{ id: string; ids: string[]; y: number; grab: number; saving: boolean } | null>(null);
+  const dragging = useRef(false);
+  dragging.current = !!drag && !drag.saving;
+  const press = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const lifted = useRef(false); // swallows the tap that ends a drag, so it doesn't open the drawer
+  const canDrag = !readOnly && today.length > 1;
   const shown = drag ? drag.ids.map((id) => today.find((x) => x.id === id)).filter((x): x is Stop => !!x) : today;
-  const grab = (e: React.PointerEvent<HTMLElement>, id: string) => {
-    if (e.button !== 0 || drag) return;
-    const li = e.currentTarget.closest('li');
-    if (!li) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ id, ids: today.map((x) => x.id), y: e.clientY, grab: e.clientY - li.getBoundingClientRect().top, saving: false });
+  const letGo = () => {
+    if (press.current) clearTimeout(press.current.timer);
+    press.current = null;
+  };
+  const hold = (e: React.PointerEvent<HTMLLIElement>, id: string) => {
+    lifted.current = false;
+    if (!canDrag || e.button !== 0 || drag) return;
+    const li = e.currentTarget;
+    const { pointerId, clientX: x, clientY: y } = e;
+    letGo();
+    press.current = {
+      x, y,
+      timer: window.setTimeout(() => {
+        press.current = null;
+        lifted.current = true;
+        try { li.setPointerCapture(pointerId); } catch { /* pointer already gone */ }
+        navigator.vibrate?.(12);
+        setDrag({ id, ids: today.map((s) => s.id), y, grab: y - li.getBoundingClientRect().top, saving: false });
+      }, HOLD_MS),
+    };
   };
   const slide = (e: React.PointerEvent<HTMLElement>) => {
+    // moving before the hold fires means she is scrolling, not dragging
+    if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > HOLD_SLOP) letGo();
     if (!drag || drag.saving || !list.current) return;
     const others = [...list.current.querySelectorAll<HTMLElement>('[data-stop]')].filter((el) => el.dataset.stop !== drag.id);
     const at = others.filter((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 < e.clientY; }).length;
@@ -117,6 +144,7 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
     setDrag({ ...drag, ids: [...rest.slice(0, at), drag.id, ...rest.slice(at)], y: e.clientY });
   };
   const drop = () => {
+    letGo();
     if (!drag || drag.saving) return;
     if (drag.ids.every((id, i) => id === today[i]?.id)) return setDrag(null);
     setDrag({ ...drag, saving: true });
@@ -129,10 +157,29 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
     el.style.transform = drag.saving ? '' : `translateY(${drag.y - drag.grab - list.current.getBoundingClientRect().top - el.offsetTop}px)`;
     return () => { el.style.transform = ''; };
   }, [drag]);
+  // once a card is lifted the finger drags it, so stop the page scrolling under it
+  const hasList = today.length > 0;
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const stop = (e: TouchEvent) => dragging.current && e.cancelable && e.preventDefault();
+    el.addEventListener('touchmove', stop, { passive: false });
+    return () => el.removeEventListener('touchmove', stop);
+  }, [hasList, tab]);
+  useEffect(() => letGo, []);
+  const holdProps = (id: string): React.HTMLAttributes<HTMLLIElement> | undefined => canDrag ? {
+    onPointerDown: (e) => hold(e, id),
+    onPointerMove: slide,
+    onPointerUp: drop,
+    onPointerCancel: () => { letGo(); if (!drag?.saving) setDrag(null); },
+    onContextMenu: (e) => e.preventDefault(), // a long press is a drag here, not the copy menu
+    onClickCapture: (e) => { if (lifted.current) { lifted.current = false; e.stopPropagation(); e.preventDefault(); } },
+  } : undefined;
 
   const addPlace = (pick: Pick) =>
     readOnly ? api(`/api/trips/${trip.id}/suggestions`, 'POST', { ...pick, note }).then(() => (setNote(''), reload())) : api(`/api/trips/${trip.id}/stops`, 'POST', { ...pick, day }).then(reload);
 
+  const shared = friends.filter((f) => trip.sharedWith.includes(f.id));
   const toggleFriend = (id: string) =>
     run(() => api(`/api/trips/${trip.id}`, 'PATCH', { sharedWith: trip.sharedWith.includes(id) ? trip.sharedWith.filter((f) => f !== id) : [...trip.sharedWith, id] }));
 
@@ -190,6 +237,11 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
         })}
       </div>
 
+      <section className="tp-addbar" aria-label={readOnly ? 'Suggest a place' : `Add a place to ${dayLabel(day)}`}>
+        {readOnly && <input className="h-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Why it’s good (optional)" aria-label="Note for Saani" />}
+        <PlaceFinder onPick={addPlace} cta={readOnly ? 'Suggest' : 'Add'} near={today[0] ?? stops[0]} />
+      </section>
+
       {issues.length > 0 && (
         <ul className="tp-issues" aria-label="Things to check">
           {shownIssues.map((i, k) => (
@@ -215,21 +267,14 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
             </p>
           )}
           {today.length === 0 ? (
-            <p className="tp-empty">Nothing planned for {dayLabel(day)} yet. Search below to add a place.</p>
+            <p className="tp-empty">Nothing planned for {dayLabel(day)} yet. Search above to add a place.</p>
           ) : (
             <ol ref={list} className={`tp-timeline${drag ? ' dragging' : ''}`}>
               {shown.map((s, i) => {
                 const leg = !drag && legs.find((l) => l.from === s.id);
-                const grip = !readOnly && today.length > 1 && (
-                  <button type="button" className="tp-grip" aria-label={`Move ${s.name}: drag, or use the arrow keys`}
-                    onPointerDown={(e) => grab(e, s.id)} onPointerMove={slide} onPointerUp={drop} onPointerCancel={() => setDrag(null)}
-                    onKeyDown={(e) => { const dir = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (dir) { e.preventDefault(); move(s, dir); } }}>
-                    <TripIcon name="grip" size={20} />
-                  </button>
-                );
                 return (
                   <Fragment key={s.id}>
-                    <StopCard s={s} n={i + 1} colour={colour} details={details[s.id]} selected={open === s.id} lifted={drag?.id === s.id} grip={grip || undefined} onOpen={() => setOpen(s.id)} />
+                    <StopCard s={s} n={i + 1} colour={colour} details={details[s.id]} selected={open === s.id} lifted={drag?.id === s.id} hold={holdProps(s.id)} onOpen={() => setOpen(s.id)} />
                     {leg && i < shown.length - 1 && <LegBubble leg={leg} />}
                   </Fragment>
                 );
@@ -237,9 +282,6 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
             </ol>
           )}
 
-          <h3 className="tp-h">{readOnly ? 'Suggest a place' : `Add to ${dayLabel(day)}`}</h3>
-          {readOnly && <input className="h-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Why it’s good (optional)" aria-label="Note for Saani" />}
-          <PlaceFinder onPick={addPlace} cta={readOnly ? 'Suggest' : 'Add'} near={today[0] ?? stops[0]} />
         </div>
         <div className="tp-map-col">
           <TripMap stops={today} legs={legs} colour={colour} details={details} selected={open} onSelect={setOpen} />
@@ -273,14 +315,28 @@ export default function TripBoard({ initial, readOnly }: { initial: TripData; re
         <section className="tp-share">
           <h3 className="tp-h">Share with friends</h3>
           <p className="tp-note">They can see this trip and suggest places. They can’t change your plan.</p>
-          <div className="tp-friends">
-            {friends.map((f) => (
-              <label key={f.id}>
-                <input type="checkbox" checked={trip.sharedWith.includes(f.id)} onChange={() => toggleFriend(f.id)} /> {f.name.split(' ')[0]}
-              </label>
-            ))}
-            {!friends.length && <small>No friends to share with yet.</small>}
-          </div>
+          {shared.length > 0 && (
+            <p className="tp-shared">
+              <span className="tp-stack" aria-hidden="true">
+                {shared.slice(0, 4).map((f) => <i key={f.id} style={{ '--hue': hue(f.id) } as React.CSSProperties}>{initials(f.name)}</i>)}
+              </span>
+              Shared with {shared.length === 1 ? first(shared[0].name) : `${shared.length} friends`}
+            </p>
+          )}
+          <ul className="tp-friends" aria-label="Friends">
+            {friends.map((f) => {
+              const on = trip.sharedWith.includes(f.id);
+              return (
+                <li key={f.id}>
+                  <button type="button" className="tp-friend" aria-pressed={on} onClick={() => toggleFriend(f.id)} style={{ '--hue': hue(f.id) } as React.CSSProperties}>
+                    <i aria-hidden="true">{initials(f.name)}<span className="tp-friend-tick"><TripIcon name="check" size={11} /></span></i>
+                    <span>{first(f.name)}<small>{on ? 'Can see' : 'Tap to share'}</small></span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {!friends.length && <p className="tp-note">No friends to share with yet.</p>}
           <button className="cn-btn danger" onClick={async () => { if (confirm('Delete this whole trip?')) { await api(`/api/trips/${trip.id}`, 'DELETE').catch((x) => setErr((x as Error).message)); router.push('/home/corner/trips'); } }}>
             Delete trip
           </button>

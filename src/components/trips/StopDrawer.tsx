@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Details } from '@/lib/place-details';
 import { CATEGORIES, type Stop } from '@/lib/trips-model';
 import StopGallery from './StopGallery';
@@ -32,8 +33,9 @@ export default function StopDrawer({ s, n, colour, details, readOnly, canMove, o
     return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
 
-  return (
-    <div className="tp-sheet-back" onClick={onClose}>
+  // portalled to <body> so the page's stacking (sticky tabs, header) can never sit on top of it
+  return createPortal(
+    <div className="tp-sheet-back cn-dialog" onClick={onClose}>
       <aside ref={box} tabIndex={-1} className="tp-sheet" role="dialog" aria-modal="true" aria-label={s.name} style={{ '--day': colour } as React.CSSProperties} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="tp-sheet-x" aria-label="Close" onClick={onClose}><TripIcon name="close" /></button>
         <StopGallery details={details} name={s.name} fallback={<div className="tp-gallery-empty"><TripIcon name={kindIcon(s.category)} size={48} /></div>} />
@@ -104,6 +106,7 @@ export default function StopDrawer({ s, n, colour, details, readOnly, canMove, o
 
         {!readOnly && <button type="button" className="cn-btn danger tp-remove" onClick={onDelete}>Remove from the plan</button>}
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

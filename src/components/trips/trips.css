@@ -14,8 +14,18 @@
 }
 .tp-dates {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
   gap: 10px;
+}
+/* iOS date inputs carry a wide intrinsic size; let the grid cell decide */
+.tp-dates > * {
+  min-width: 0;
+}
+.tp-dates input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .tp-dates label span,
 .tp-note,
@@ -112,11 +122,147 @@
   white-space: nowrap;
 }
 .tp-results li:hover { border-color: var(--tp-accent, #b2305f); }
-.tp-friends {
+/* ---- add-a-place bar: right under the day chips ---- */
+.tp-addbar {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--cn-line);
+  border-radius: 20px;
+  background: var(--cn-paper);
+  box-shadow: var(--cn-shadow);
+}
+.tp-addbar .tp-results:empty {
+  display: none;
+}
+@media (max-width: 640px) {
+  .tp-addbar .h-input {
+    font-size: 16px; /* no iOS zoom on focus */
+  }
+}
+
+/* ---- share with friends: avatar chips that light up when shared ---- */
+.tp-shared {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 6px 0 12px;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.tp-stack {
+  display: inline-flex;
+}
+.tp-stack i,
+.tp-friend > i {
+  --av: hsl(var(--hue, 330) 62% 46%);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--av);
+  color: #fff;
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.tp-stack i {
+  border: 2px solid var(--cn-paper);
+  animation: tp-pop-in 0.28s var(--tp-ease, ease-out) both;
+}
+.tp-stack i + i {
+  margin-left: -9px;
+}
+.tp-friends {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.tp-friend {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  border: 1.5px solid var(--cn-line);
+  border-radius: 999px;
+  background: var(--cn-paper);
+  color: var(--cn-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, transform 0.15s var(--tp-ease, ease-out);
+}
+.tp-friend > i {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  font-size: 0.8rem;
+  filter: grayscale(0.85);
+  opacity: 0.7;
+  transition: filter 0.2s, opacity 0.2s;
+}
+.tp-friend > span {
+  display: grid;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.tp-friend small {
+  color: var(--cn-ink-soft);
+  font-size: 0.74rem;
+  font-weight: 400;
+}
+.tp-friend-tick {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 2px solid var(--cn-paper);
+  background: #1f8a4c;
+  color: #fff;
+  transform: scale(0);
+  transition: transform 0.25s var(--tp-ease, ease-out);
+}
+.tp-friend:hover {
+  border-color: color-mix(in srgb, hsl(var(--hue, 330) 62% 46%) 45%, var(--cn-line));
+}
+.tp-friend:active {
+  transform: scale(0.97);
+}
+.tp-friend:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--tp-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+.tp-friend[aria-pressed='true'] {
+  border-color: hsl(var(--hue, 330) 62% 46%);
+  background: color-mix(in srgb, hsl(var(--hue, 330) 62% 46%) 9%, var(--cn-paper));
+}
+.tp-friend[aria-pressed='true'] > i {
+  filter: none;
+  opacity: 1;
+}
+.tp-friend[aria-pressed='true'] .tp-friend-tick {
+  transform: scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-friend,
+  .tp-friend > i,
+  .tp-friend-tick,
+  .tp-stack i {
+    transition: none;
+    animation: none;
+  }
 }
 .tp-add {
   display: inline-flex;
@@ -308,32 +454,17 @@
   box-shadow: 0 18px 36px rgba(70, 25, 45, 0.22);
   transform: scale(1.02);
 }
-.tp-grip {
-  flex: none;
-  width: 36px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
-  color: var(--cn-ink-soft);
-  cursor: grab;
-  touch-action: none;
+/* press and hold a card to pick it up: no copy menu, no text selection, no image ghost */
+.tp-timeline > li[data-stop] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
-.tp-grip .tp-ic {
-  stroke-width: 3.2;
+.tp-timeline > li[data-stop] img {
+  -webkit-user-drag: none;
 }
-.tp-grip:hover {
-  background: color-mix(in srgb, var(--cn-line) 60%, transparent);
-  color: var(--cn-ink);
-}
-.tp-grip:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--tp-accent) 55%, transparent);
-  outline-offset: -3px;
-}
-.tp-lifted .tp-grip {
+.tp-lifted {
   cursor: grabbing;
-  color: var(--cn-ink);
 }
 .tp-card2 {
   --day: var(--tp-accent);
@@ -495,7 +626,7 @@
   border: 1px solid var(--cn-line);
   overflow: hidden;
   position: sticky;
-  top: 12px;
+  top: max(12px, calc(env(safe-area-inset-top) + 8px));
   box-shadow: var(--cn-shadow);
 }
 @media (max-width: 800px) {
@@ -704,7 +835,8 @@
   }
   .tp-sheet {
     height: auto;
-    max-height: 88vh;
+    max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - 8px);
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
     border-radius: 24px 24px 0 0;
     animation-name: tp-slide-y;
   }
@@ -809,8 +941,8 @@
 }
 .tp-gallery-count {
   position: absolute;
-  right: 10px;
-  bottom: 8px;
+  left: 12px;
+  top: 12px;
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);
@@ -926,6 +1058,19 @@
 }
 .tp-edit .tp-check input {
   width: auto;
+}
+.tp-edit > * {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .tp-edit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* 16px stops iOS zooming into the field */
+  .tp-edit input,
+  .tp-edit select {
+    font-size: 16px;
+  }
 }
 .tp-hours summary {
   cursor: pointer;
@@ -1305,5 +1450,5 @@
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 800px) {
-  .tp-map { height: clamp(220px, 34vh, 300px); }
+  .tp-map { height: clamp(300px, 46vh, 440px); }
 }
