@@ -27,6 +27,12 @@
 
 <br />
 
+### 🤔 What is this, in one breath?
+
+It's a private website made as a going-away gift. Saanika gets her own desk of letters, photos, tips and tools for her new life in Milano, her friends get a page to send love and stay close, and Jelly, a friendly jellyfish, keeps her company and helps out. Only people with an invite can get in.
+
+<br />
+
 ## 🌸 Contents
 
 | | | |
