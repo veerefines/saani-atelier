@@ -42,7 +42,7 @@ It's a private website made as a going-away gift. Saanika gets her own desk of l
 | 🧵 [The journey](#-the-journey) | 🗓️ [Calendar & meetups](#%EF%B8%8F-calendar-and-meetups) | 🔔 [Notifications & timers](#-notifications-and-timers) |
 | 🪞 [Her desk](#-her-desk) | 📻 [Music & sound](#-music-and-sound) | 🖼️ [Her photos & keepsakes](#%EF%B8%8F-her-photos-words-and-keepsakes) |
 | 💌 [Friends' desk](#-friends-desk) | 🧰 [Services](#-services-we-use) | 🛠️ [Run it](#%EF%B8%8F-run-it-on-your-mac) · [Tests](#-tests) · [Deploy](#-deployment) |
-| 🔑 [Admin](#-admin) | | |
+| 🔑 [Admin](#-admin) | 🧳 [Trips](#-trips) | |
 
 <br />
 
@@ -113,6 +113,7 @@ It's a private website made as a going-away gift. Saanika gets her own desk of l
 - **From Saanika:** her latest moment as a tile they can react to; all of them at `/wall/moments`.
 - **Meetups:** calls she's set up, with a Join button and "I'm coming".
 - **Her story:** friends can read the journey too (her diary days appear only if she shared them).
+- **Trips:** trips she has shared with them, where they can suggest places (`/wall/trips`).
 
 ## 🔑 Admin
 
