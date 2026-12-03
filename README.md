@@ -215,6 +215,23 @@ Without the key, everything else in My Corner works and the Assistant tab shows 
 
 <br />
 
+## 🧳 Trips
+
+<sub>`/home/corner/trips` · friends: `/wall/trips`</sub>
+
+Day-by-day plans for Milano and the places around it, built from real places.
+
+- **Three sections:** **Plan** (each day's stops, a map beside it, and how to get between stops), **Budget** (a cost breakdown and donut) and **Friends** (who the trip is shared with).
+- **Real places only.** Search finds matches from the Milano guide first, then Google Places or OpenStreetMap, near the day's stops. Every map result carries a signed token, so the browser can never invent a place or its coordinates.
+- **Weather and travel worked out for her.** The forecast for the trip's days, plus walking, transit and train legs between stops, calculated from the saved stops.
+- **Jelly plans with her.** Tap Jelly, describe the day, and Jelly proposes a plan with real places. A before/after view shows what would be added, removed or moved, and nothing changes until Saanika approves.
+- **Easy to rearrange.** Hold a stop card to drag it to a new spot. Tap a stop for its details and a full-screen photo gallery.
+- **Friends can help.** A friend the trip is shared with can look at it and suggest places; Saanika decides what to keep.
+- **Take it along.** Tips and a packing list, and the whole trip as a calendar file (one event per stop).
+- **Where it's stored:** doc-store collections for trips, stops and suggestions (`src/lib/trips.ts`). Place photos are fetched on the server so the API key never reaches the browser.
+
+<br />
+
 ## 💸 Soldi
 
 <img align="right" src="public/corner/jelly/hd/finance.webp" width="110" alt="Jelly doing the sums" />
