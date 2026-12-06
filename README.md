@@ -413,6 +413,22 @@ Both need `CRON_SECRET`: in Vercel's settings, and as a repository secret in Git
 
 <br />
 
+## 🗺️ Where things live
+
+| Path | What's in it |
+|:--|:--|
+| `src/app/` | pages and every `api/` route (Next.js App Router) |
+| `src/components/` | the UI: reveal, desk, Jelly, My Corner, Trips, Soldi |
+| `src/lib/` | the logic: auth, storage, money, calendar, Jelly's voice and memory |
+| `src/content/` | written content such as the Milano guide data |
+| `src/middleware.ts` | gates private pages behind the invite cookie |
+| `supabase/` | Supabase project config |
+| `scripts/` | content check, invite and Jelly voice helpers |
+| `tests/` | the test suite (`npm test`) |
+| `graphify-out/` | knowledge graph of `src/` (`GRAPH_REPORT.md`, `graph.html`) |
+
+<br />
+
 ## 🛠️ Run it on your Mac
 
 ```bash
